@@ -11,9 +11,11 @@ class WorldScene extends Phaser.Scene {
   }
 
   create() {
+    // Arcade Physics defaults to canvas dimensions, not the map dimensions.
+    this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.drawWorld();
 
-    this.player = this.add.container(760, 700);
+    this.player = this.add.container(835, 700);
     this.drawPlayer(this.player);
     this.physics.add.existing(this.player);
     this.player.body.setSize(18, 15).setOffset(-9, 12);
@@ -29,6 +31,14 @@ class WorldScene extends Phaser.Scene {
 
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');
     this.addWorldLabels();
+    // F3 toggles collision outlines without changing the normal game view.
+    this.input.keyboard.on('keydown-F3', (event) => {
+      event.preventDefault();
+      const world = this.physics.world;
+      if (!world.debugGraphic) world.createDebugGraphic();
+      else world.drawDebug = !world.drawDebug;
+      if (world.debugGraphic) { world.debugGraphic.setVisible(world.drawDebug); if (!world.drawDebug) world.debugGraphic.clear(); }
+    });
   }
 
   drawWorld() {
@@ -245,7 +255,7 @@ const config = {
   backgroundColor: '#526d48',
   pixelArt: true,
   antialias: false,
-  physics: { default: 'arcade', arcade: { debug: true, debugShowBody: true, debugShowStaticBody: true, debugShowVelocity: false } },
+  physics: { default: 'arcade', arcade: { debug: false, gravity: { x: 0, y: 0 } } },
   scene: [WorldScene],
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }
 };
