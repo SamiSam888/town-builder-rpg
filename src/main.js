@@ -32,6 +32,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   drawWorld() {
+    // Create collision group before adding trees, buildings, and other obstacles.
+    this.solidGroup = this.physics.add.staticGroup();
     const g = this.add.graphics();
     g.fillStyle(0x526d48, 1);
     g.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -94,7 +96,6 @@ class WorldScene extends Phaser.Scene {
       g.fillEllipse(x, 735 + (i % 3) * 12, 18, 7);
     }
 
-    this.solidGroup = this.physics.add.staticGroup();
     this.addBuilding(565, 480, 180, 130, 0x78634b, 0x493b32, 'YOUR HOUSE');
     this.addBuilding(1050, 420, 190, 140, 0x8b7657, 0x51463b, 'OLD GENERAL STORE');
     this.addBuilding(1320, 560, 170, 130, 0x786b59, 0x493f39, 'COMMUNITY HALL');
