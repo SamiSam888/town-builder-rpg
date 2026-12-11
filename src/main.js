@@ -11,11 +11,11 @@ class WorldScene extends Phaser.Scene {
   }
 
   preload(){
-    const pixel=import.meta.glob('../Pixel Farm_Assets/*.png',{eager:true,query:'?url',import:'default'});
-    this.load.spritesheet('pixel-tools',pixel['../Pixel Farm_Assets/PixelFarm_Tool Animation-Sheet.png'],{frameWidth:48,frameHeight:48});
     const uploads=import.meta.glob('../pixil-frame-0 - 2026-12-11T094304.286.png',{eager:true,query:'?url',import:'default'});
-    const characterSheets=import.meta.glob('../*.webp',{eager:true,query:'?url',import:'default'});
-    this.load.spritesheet('farmer-new',characterSheets['../104d8be5-e232-4577-bd4a-d89b2fa51d99.webp'],{frameWidth:72,frameHeight:108});
+    const sheets=import.meta.glob('../character-spritesheet*.png',{eager:true,query:'?url',import:'default'});
+    for(const [key,n] of Object.entries({base:2,axe:3,hoe:4,pickaxe:5,water:6,sword:7})){
+      this.load.image('character-'+key,sheets['../character-spritesheet ('+n+').png']);
+    }
     this.load.image('farm-tree-new',uploads['../pixil-frame-0 - 2026-12-11T094304.286.png']);
     const files=import.meta.glob(['../Cozy_Lands_Basic_v1.25/**/*.png'],{eager:true,query:'?url',import:'default'});
     const art={"radish-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_01.png","radish-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_02.png","radish-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_03.png","radish-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_04.png","held-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/axe.png","held-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/pickaxe.png","held-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/hoe.png","held-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/kettle.png","held-4":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Seeds/radish.png","item-wood":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/wood.png","item-stone":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/stone.png","item-radish":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/radish.png","house-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_01.png","house-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_02.png","trees":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/tree.png","rocks":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Mineral/stone.png","flower":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/flower_b.png","grass-a":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_a.png","grass-b":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_b.png","grass-c":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_c.png","ground-grass":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Grass/grass01.png","ground-soil":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Soil/soil.png","ground-water":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Water/water.png"};
@@ -434,84 +434,56 @@ class WorldScene extends Phaser.Scene {
   }
 
   makeCharacterAnimations(){
-    const frame=(row,column)=>row*16+column;
-    const sequence=(row,columns)=>columns.map(column=>frame(row,column));
-    const definitions={
-      'farmer-walk-down':{frames:sequence(1,[0,1,2]),rate:8,repeat:-1},
-      'farmer-walk-right':{frames:sequence(1,[3,4,5,6]),rate:8,repeat:-1},
-      'farmer-walk-left':{frames:sequence(1,[8,9,10,11]),rate:8,repeat:-1},
-      'farmer-walk-up':{frames:sequence(1,[12,13,14]),rate:8,repeat:-1},
-      'farmer-run-down':{frames:sequence(2,[0,1,2,3,4]),rate:12,repeat:-1},
-      'farmer-run-right':{frames:sequence(2,[5,6,7]),rate:12,repeat:-1},
-      'farmer-run-left':{frames:sequence(2,[8,9,10,11]),rate:12,repeat:-1},
-      'farmer-run-up':{frames:sequence(2,[12,13,14,15]),rate:12,repeat:-1},
-      'farmer-axe':{frames:sequence(4,[1,2]),rate:10},
-      'farmer-pickaxe':{frames:sequence(5,[1,2,3]),rate:10},
-      'farmer-hoe':{frames:sequence(5,[5,6,7]),rate:10},
-      'farmer-sword':{frames:sequence(6,[1,2]),rate:5},
-      'farmer-water':{frames:sequence(7,[1,2,3]),rate:8},
-      'farmer-plant':{frames:sequence(7,[8,9,10,11]),rate:10},
-      'farmer-harvest':{frames:sequence(7,[8,9,10,11]),rate:12},
-      'farmer-carry':{frames:sequence(3,[4,5,6,7]),rate:8,repeat:-1}
+    const directions=['up','left','down','right'];
+    const register=(key,texture,row,count,size=64,offset=0,rate=10,repeat=0)=>{
+      const t=this.textures.get(texture),frames=[];
+      for(let i=0;i<count;i++){
+        const name=key+'-'+i;
+        t.add(name,0,i*size,offset+row*size,size,size);
+        frames.push({key:texture,frame:name});
+      }
+      if(!this.anims.exists(key))this.anims.create({key,frames,frameRate:rate,repeat});
     };
-    for(const [key,animation] of Object.entries(definitions)){
-      if(this.anims.exists(key))continue;
-      this.anims.create({
-        key,
-        frames:this.anims.generateFrameNumbers('farmer-new',{frames:animation.frames}),
-        frameRate:animation.rate,
-        repeat:animation.repeat??0
-      });
+    for(const [d,dir] of directions.entries()){
+      for(const tool of ['base','axe','pickaxe','hoe','water','sword']){
+        const texture='character-'+tool;
+        register('idle-'+tool+'-'+dir,texture,22+d,2,64,0,3,-1);
+        register('walk-'+tool+'-'+dir,texture,8+d,9,64,0,12,-1);
+        register('run-'+tool+'-'+dir,texture,38+d,8,64,0,15,-1);
+      }
+      register('sit-'+dir,'character-base',30+d,2,64,0,3,-1);
+      register('action-axe-'+dir,'character-axe',d,10,128,3456,24);
+      register('action-pickaxe-'+dir,'character-pickaxe',d,10,128,3456,24);
+      register('action-sword-'+dir,'character-sword',d,6,128,3456,14);
+      register('action-hoe-'+dir,'character-hoe',4+d,8,64,0,19);
+      register('action-water-'+dir,'character-water',4+d,8,64,0,19);
+      register('action-plant-'+dir,'character-base',30+d,3,64,0,7);
+      register('action-harvest-'+dir,'character-base',30+d,3,64,0,7);
     }
   }
 
   drawPlayer(container){
-    const shadow=this.add.graphics();this.playerShadow=shadow;
-    shadow.fillStyle(0x26352a,.35);shadow.fillEllipse(0,22,26,9);
-    this.playerArt=this.add.sprite(0,30,'farmer-new',0).setOrigin(.5,.92).setScale(.75);
-    this.heldArt=this.add.image(0,-9,'pixel-tools',0).setOrigin(.5,.5).setVisible(false);
-    container.add([shadow,this.playerArt,this.heldArt]);this.facing='down';
+    this.playerShadow=this.add.graphics();
+    this.playerShadow.fillStyle(0x26352a,.35).fillEllipse(0,22,26,9);
+    this.playerArt=this.add.sprite(0,22,'character-base','idle-base-down-0').setOrigin(.5,.84).setScale(1.25);
+    container.add([this.playerShadow,this.playerArt]);
+    this.facing='down';
   }
+
   animatePlayer(vx,vy){
-    const now=this.time.now,active=now<(this.swingUntil||0),moving=!!(vx||vy)&&!active;
-    const running=this.keys.SHIFT.isDown;
+    const active=this.time.now<(this.swingUntil||0);
+    const moving=!!(vx||vy)&&!active;
     if(moving)this.facing=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
-    const up=this.facing==='up',down=this.facing==='down';
-    const phase=active?Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1):0;
-    const picking=active&&this.picking,bend=picking?Math.sin(phase*Math.PI):0;
-    const idleBob=!moving&&!active?Math.sin(now/520)*0.45:0;
-    this.playerArt.setOrigin(.5,.92).setPosition(0,30+5*bend+idleBob).setScale(.75,.75-.09*bend).setFlipX(false);
-    if(this.playerShadow){
-      this.playerShadow.clear().fillStyle(0x26352a,active?0.26:0.35).fillEllipse(0,22,moving?21:26,moving?7:9);
+    const dir=this.facing;
+    const tool=['axe','pickaxe','hoe','water','base'][this.selected]||'base';
+    const action=this.picking?'harvest':({0:'axe',1:'pickaxe',2:'hoe',3:'water',4:'plant',sword:'sword'})[this.swingTool];
+    const key=active&&action?'action-'+action+'-'+dir:this.sitting?'sit-'+dir:(moving?(this.keys.SHIFT.isDown?'run':'walk'):'idle')+'-'+tool+'-'+dir;
+    if(this.currentPlayerAnimation!==key){
+      this.playerArt.play(key);
+      this.currentPlayerAnimation=key;
+      const large=active&&['axe','pickaxe','sword'].includes(action);
+      this.playerArt.setOrigin(.5,large ? .67 : .84);
     }
-    this.heldArt.setVisible(false);
-    let animation=null;
-    if(active){
-      animation=picking?'farmer-harvest':({
-        0:'farmer-axe',1:'farmer-pickaxe',2:'farmer-hoe',
-        3:'farmer-water',4:'farmer-plant',sword:'farmer-sword'
-      })[this.swingTool]||null;
-    }else if(this.sitting){
-      const idleFrame=down?48:up?51:this.facing==='left'?50:49;
-      this.playerArt.anims.stop();
-      this.playerArt.setFrame(idleFrame);
-      this.currentPlayerAnimation=null;
-    }else if(moving){
-      const direction=this.facing;
-      animation=`farmer-${running?'run':'walk'}-${direction}`;
-    }
-    if(animation){
-      if(this.currentPlayerAnimation!==animation){
-        this.playerArt.play(animation);
-        this.currentPlayerAnimation=animation;
-      }
-    }else if(!this.sitting){
-      const idleFrame=down?0:up?3:this.facing==='left'?2:1;
-      if(this.currentPlayerAnimation!==null||this.playerArt.anims.isPlaying)this.playerArt.anims.stop();
-      this.playerArt.setFrame(idleFrame);
-      this.currentPlayerAnimation=null;
-    }
-    if(up)this.player.moveBelow(this.heldArt,this.playerArt);else this.player.moveAbove(this.heldArt,this.playerArt);
   }
 
   addWorldLabels() {
@@ -544,7 +516,10 @@ class WorldScene extends Phaser.Scene {
     if(vx||vy)this.sitting=false;
     if(this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'){vx=0;vy=0;}
     if(this.time.now<(this.swingUntil||0)){vx=0;vy=0;}
-    body.setAcceleration(vx*8,vy*8);
+    body.setAcceleration(0,0);
+    const locked=this.time.now<(this.swingUntil||0)||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'||this.sitting;
+    const blend=1-Math.exp(-Math.min(this.game.loop.delta,50)/55);
+    body.setVelocity(locked?0:Phaser.Math.Linear(body.velocity.x,vx,blend),locked?0:Phaser.Math.Linear(body.velocity.y,vy,blend));
     if(vx||vy){
       const nextDust=this.time.now>(this.nextDust||0);
       if(nextDust){
@@ -554,7 +529,7 @@ class WorldScene extends Phaser.Scene {
         this.tweens.add({targets:dust,alpha:0,scale:1.8,duration:280,ease:'Quad.easeOut',onComplete:()=>dust.destroy()});
       }
     }
-    this.animatePlayer(vx,vy);if(this.noticeUntil&&this.time.now>this.noticeUntil){this.farmNotice.textContent='';this.noticeUntil=0;}
+    this.animatePlayer(Math.abs(body.velocity.x)>8?body.velocity.x:0,Math.abs(body.velocity.y)>8?body.velocity.y:0);if(this.noticeUntil&&this.time.now>this.noticeUntil){this.farmNotice.textContent='';this.noticeUntil=0;}
     this.player.setDepth(this.player.y+22);
     this.streamChunks();
     if(this.refreshMap && this.time.now>(this.nextMapUpdate||0)){this.refreshMap();this.nextMapUpdate=this.time.now+100;}
