@@ -11,9 +11,11 @@ class WorldScene extends Phaser.Scene {
   }
 
   preload(){
-    // Original PNG artwork from Cozy Lands Basic by Amo-QAQ (non-commercial).
-    const art={"radish-0":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAe0lEQVR4AeyRsQ2AIBRELxbuYHQDK53A3kkkrmLtAq7gFBZWjGDjChaYM8EQw6cxdJB8jiPcC/k/w8+VAED8HhR1ZUKDCv6A4XHqQJUgIqBvyoGhTWsKrH+Ms4mAdT/mNjfqWk5FpXdy71EE8AVDtuh9FQT4At+7BABuAAAA//92zN6vAAAABklEQVQDABy7HyHklYx4AAAAAElFTkSuQmCC","radish-1":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxElEQVR4AdyQMQrCQBBFJxbp1UpiayUIigcQbARPYvAq1nZWXsHaWgSt4gkMot7AwshbGJhk1ypdFt7uzJ8/v9iW1DxNC+gN+4Viv0Y1XqtTe3+w3swE1MxLr9CzqHgB5yxzMxYw86IpbmiuUsAju0en3VvU3Jl+XI2m4DH7UgpggAHz5XiTwSgR6klcpOiAx+IFLMfJioV53pX2/imL+Ov86K6oXF7A4Zpv8bwkShV61aktXgBDzFXQQwQDQsZ/WgMCfgAAAP//svKN9AAAAAZJREFUAwD182khSA6AwgAAAABJRU5ErkJggg==","radish-2":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAABOUlEQVR4AeyTPUvDUBiFTwQ7uTr4sbjWRfsLdHJQcPI3iKGb4OB/cPMDFxEHxclBdHASnKSggsTJMSoa3JzqUPtc+0q4N9KhQ4emcJLcc877pPfSDqnHTwmQyjMoz4C/0aD8DsamJ1uIPfvqegYM1rfm/Lm/dQBgANHg7g/jkZkCAMHp4ZIoDk9lLLW9fq23JI3wAHJ3QftSCLj5/BLFdq5GkggQQ3is8U0BgDfxRoqr9RXrOSDe7UHmvo0FAYAACMXjkyuWqs1X3TbwyJzZuRQCOpmWHyqqHmWyQX+YXiGA/TY2FxRv/OpsZtwd6uLsxBpDeQUAK6WXjzK9Pn9rZ2RUd81o13KDBACCWqUV7z+lMp0334XwyfMKABf3L3sUPhTFvvAt5xkFAExK/4k8r0JAvtDtuf+AHwAAAP//rJ8OdAAAAAZJREFUAwB/4ZdBEsUM6AAAAABJRU5ErkJggg==","radish-3":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAABYElEQVR4AeyTsUtCURTGj0X9DUUuNRYEurXVIkGt0doWibQ0NjREYw4RtEVrcwnhUtQkYQ3xaiiajChpaxJE+V08l3vf06fg4PKEz3fuOd/3O3rRMRnylQBEkjtI7oC/Ud/fwfRCuqUiEFYsgODlxbocnayGc/YcC8D18PfPo6csgG0q3NRsp97fvZHvoJaiDssCGBBAhCdm68L2xyBgJPRUptF58wDF+4oJAWGuYWCF42WhjwAxRxbAR6yc14UQm7cLG/J0+4pHqClYsLl17X0dC8DgQgBlV+ZpG+jp3p2wAI9pdt48AD0MGHU7Pc70EWdXEYAOS1M5OXxLG5WXMuYSdeY+IwAu6ONgUeZyTSM194JEABr4LI8L0vP7S01L7+kB1jIzO0zDQTesHnzIA9DITrbyxWpVVFeNH1Exw+PKA5Sev84Y/koq303M1EONPAANDHHC4yoCcIeD1KMHtAEAAP//0eNFKwAAAAZJREFUAwDSDMFB4B90EQAAAABJRU5ErkJggg==","held-4":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAy0lEQVR4AayRoQoCURBFR/0KQQSD0SRWo9VoEeuCGPwAox9gEMFu0bbVaDUabSL4FaKchYHdN+NDcRcus2/m3vNm2ar8+ZQPmPfqr5jChQsbEFxuEokJTx5SADBYTLcUV97MALgdoydmIdkAns3Rx08Iw5wNgKZqfEoF6dmrUcDkIIKAoJ8Ax1kq7U4jExAvTC+6AQbVrj/U10J1AXo7zuvlLoO1H2ZuALXbPgu0kq6gWNgAVudHxfv/+R4egiqzAYaYNKjVAHTwbX0DAAD//xcYvIsAAAAGSURBVAMA0x9zId2Coz8AAAAASUVORK5CYII=","held-0":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA1klEQVR4nGNgoBAwEqPo48vr/2FsfnFNFD0sxGh2940Cs+1EBOCGwQxiIUazs6M9w4uXLxhkeP8wJFmbMTwVUgHLgQxhIUYzCEiISzBcfPmCQcDGm6EgMYUBJAdSw0TICyCbYQBkCAgjAyZ8mkF+1uf9g2KIh5cPQ2lpKcPOzcvA4cCEy/mtiVkMMsrCDAe378SpGaffy7wc/0/KDfkfrML738LM8P/hg3vAGMRGjlKCmj++vA7GII1kaWaAisMwyZqJAh8p0QwzAKSRLM2gzIQvo9AFAACUgrMmm451FwAAAABJRU5ErkJggg==","held-2":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA0ElEQVR4nGNgoAf4+PL6fxDGJsdCjGZ33yg4m19ck5FoAz5CNTs72oP5IDa6IUyENHd3dzPoqKoy/L58kSHKXBluCEED0IGMsjDDwe07wa5BNoSFAQ+wExFgWDB/DkNCYgqYH6LvCJeDGcKETSNIojUxC2zrhyNbGUpLSxlkVNWxWsKCTzPIyfOOnoLbCAoPGNi7/yB2m8u8HP9Pyg35H6zCixL3ILaFmSEcY6SLj3g0I6vBmqg+EqEZJ/hIiWaYASCNZGlmYGBgRNaEns7pAgA7Yqw1X6oHQwAAAABJRU5ErkJggg==","held-3":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA7UlEQVR4nGNgGPKAEZvgx5fX/2MT5xfXxFDPgqwBpADE9o9JZiBkMMwwFpCgu28UAwc/JwNMs7WRGYOliQmK5uNnzjCA5H58/A43DGQIC0xBkLcvXAFIc0t3L4oBNaXFDEfPnQLTIACyFGQIC0zBy+cvwYYsW7aKYf3WLXCFMAASAxkOMhhZjgXmb5CJzo72YEF9A32wBmQAErt67SbDzs3LGLr6ZqIGIj+SITBgbmGJYsDD+/fhTodZBAJMyKEKMh3mHVwAWTPcBejgxcsXOMX27j8IpkGWgSxlRFeI7hVkAHMhCMDSAcUpceABAE/Ke9PmMhT1AAAAAElFTkSuQmCC","held-1":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA3klEQVR4nGNkQAIfX17/z4AG+MU1GRnwABZkze6+URgKYIbiMogFWXN3dzdc4vr1q2AaZihIDTZDWGCmY3OBtpY6Q1JSAoOmpjbYIGyGsCD7FT0MkA0EuQ6bISzIGtBNR3cVNkNYsAUMTHNrYhZDlLkyw7KTN3EpY2DBp1lGWZjh4PadDDuPnoJ7BxQmyK5gIqR53tFTYK/t3LyM4eo1TJcwEaMZWQ0oRrAa8JEIzdgAEyWa4TaXeTn+n5Qb8j9Yhfc/tvyArNbCzBBVDYgD0khIM7J6ZD5K6iPa2dQEANzmq4u2d7OtAAAAAElFTkSuQmCC"};
-    for(const [key,png] of Object.entries(art))this.load.image(key,'data:image/png;base64,'+png);
+    const files=import.meta.glob(['../Cozy_Lands_Basic_v1.25/**/*.png','../Clover Valley V2 Free/**/*.png'],{eager:true,query:'?url',import:'default'});
+    const art={"radish-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_01.png","radish-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_02.png","radish-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_03.png","radish-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_04.png","held-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/axe.png","held-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/pickaxe.png","held-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/hoe.png","held-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/kettle.png","held-4":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Seeds/radish.png","item-wood":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/wood.png","item-stone":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/stone.png","item-radish":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/radish.png","house-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_01.png","house-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_02.png","trees":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/tree.png","rocks":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Mineral/stone.png","flower":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/flower_b.png","grass-a":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_a.png","grass-b":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_b.png","grass-c":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_c.png","ground-grass":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Grass/grass01.png","ground-soil":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Soil/soil.png","ground-water":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Water/water.png"};
+    const sheets={"idle-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Idle/idle_down.png","idle-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Idle/idle_up.png","idle-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Idle/idle_side.png","walk-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Walk/walk_down.png","walk-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Walk/walk_up.png","walk-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Walk/walk_side.png","run-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Run/run_down.png","run-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Run/run_up.png","run-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Run/run_side.png","minning-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Minning/minning_down.png","minning-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Minning/minning_up.png","minning-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Minning/minning_side.png"};
+    for(const [key,path] of Object.entries(art))this.load.image(key,files[path]);
+    for(const [key,path] of Object.entries(sheets))this.load.spritesheet(key,files[path],{frameWidth:64,frameHeight:64});
   }
   create() {
     // Arcade Physics defaults to canvas dimensions, not the map dimensions.
@@ -141,6 +143,7 @@ class WorldScene extends Phaser.Scene {
       if(this.chunks.has(id)) continue;
       const before=new Set(this.children.list);
       const g=this.add.graphics().setDepth(-100);
+      const ground=this.add.renderTexture(i*512,j*512,512,512).setOrigin(0).setDepth(-99);
       const palette={grass:0x58764b,woods:0x405f40,mountain:0x777d70,farm:0x8a704d,road:0xa58b60,water:0x477d89,sand:0xc0ae7e,dock:0x94704c,cliff:0x75634d,plaza:0x9d9983,valleycliff:0x625442,fence:0x64804a,forestwall:0x304c35};
       for(let y=j*16;y<j*16+16;y++) for(let x=i*16;x<i*16+16;x++){
         const type=this.terrain(x,y),px=x*32,py=y*32,n=((x*73856093 ^ y*19349663)>>>0)%101;
@@ -155,6 +158,13 @@ class WorldScene extends Phaser.Scene {
         if(type==='forestwall'){if((x+y)%2===0)this.drawTree(px+16,py+16);}
         if(type==='fence'){const vertical=this.terrain(x,y-1)==='fence'||this.terrain(x,y+1)==='fence';g.fillStyle(0x493a29);if(vertical){g.fillRect(px+10,py,12,32);g.fillStyle(0xa18151);g.fillRect(px+12,py,4,32);g.fillRect(px+8,py+8,16,8);}else{g.fillRect(px,py+10,32,13);g.fillStyle(0xa18151);g.fillRect(px,py+11,32,4);g.fillRect(px+12,py+6,7,22);}}
         if(['grass','farm','woods','mountain','sand'].includes(type)&&n%5===0&&!this.plots.has(x+','+y)){const kind=type==='woods'?(n%3===0?'mushroom':'fern'):type==='mountain'?'pebbles':type==='sand'?'reeds':['flowers','daisies','fern','clover'][n%4];const deco=this.add.image(px+8+n%16,py+12+n%13,'nature-'+kind).setDepth(-95);deco.decoKey=x+','+y;}
+        if(['grass','farm','woods','road','water','sand'].includes(type)){
+          const tex=type==='water'?'ground-water':type==='road'||type==='sand'?'ground-soil':'ground-grass';
+          const src=this.textures.get(tex);const frame='ground-center';
+          if(!src.has(frame))src.add(frame,0,16,16,16,16);
+          const tile=this.make.image({key:tex,frame,add:false}).setOrigin(0).setScale(2);
+          ground.draw(tile,px-i*512,py-j*512);tile.destroy();
+        }
         if(type==='plaza'){g.lineStyle(1,0x777766,.5);g.strokeRect(px+1,py+1,30,30);}
         if((type==='woods'&&n<23)||(type==='grass'&&n<3&&(x<40||y>100||x>170))) this.drawTree(px+16,py+16);
         if(type==='mountain'&&n<20) this.addRock(px+16,py+16);
@@ -177,23 +187,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   addBuilding(x, y, w, h, wall, roof, label) {
-    const g = this.add.graphics().setDepth(y+h/2);
-    g.fillStyle(0x26352a, 0.35);
-    g.fillRoundedRect(x - w/2 + 8, y - h/2 + 12, w, h, 5);
-    g.fillStyle(wall, 1);
-    g.fillRect(x - w/2, y - h/2 + 30, w, h - 30);
-    g.fillStyle(roof, 1);
-    g.fillPoints([
-      {x:x-w/2-12,y:y-h/2+38},{x:x,y:y-h/2-18},{x:x+w/2+12,y:y-h/2+38}
-    ], true);
-    g.fillStyle(0x49372d, 1);
-    g.fillRect(x - 15, y + h/2 - 48, 30, 48);
-    g.fillStyle(0x9caa8a, 1);
-    g.fillRect(x - w/2 + 22, y - 18, 24, 25);
-    g.fillRect(x + w/2 - 46, y - 18, 24, 25);
-    g.lineStyle(2, 0x4a4034, 1);
-    g.strokeRect(x - w/2 + 22, y - 18, 24, 25);
-    g.strokeRect(x + w/2 - 46, y - 18, 24, 25);
+    this.add.image(x,y+h/2,label==='YOUR HOUSE'?'house-1':'house-2').setOrigin(.5,1).setDisplaySize(w,h+30).setDepth(y+h/2);
     const obstacle = this.add.zone(x, y + 15, w - 8, h - 30);
     this.solidGroup.add(obstacle);
     obstacle.body.setSize(w - 8, h - 30);
@@ -216,37 +210,14 @@ class WorldScene extends Phaser.Scene {
     block.body.updateFromGameObject();
   }
 
-  makeTreeTextures() {
-    for(let v=0;v<3;v++){
-      const g=this.make.graphics({x:0,y:0,add:false});
-      const colors=v===1?[0x203c34,0x355b43,0x527b4d,0x789858]:v===2?[0x39492b,0x60753a,0x89984e,0xb0b967]:[0x27462f,0x3d663b,0x608849,0x8fa85b];
-      g.fillStyle(0x263b29,.35);g.fillEllipse(32,77,49,10);
-      g.fillStyle(0x493326);g.fillRect(26,38,12,37);g.fillRect(23,72,18,4);
-      g.fillStyle(0x805b3c);g.fillRect(29,40,5,32);g.fillStyle(0xb18a58);g.fillRect(29,48,2,15);
-      // Pixel clusters build a silhouette with a shaded underside and sunlit crown.
-      for(let y=0;y<64;y+=2)for(let x=0;x<64;x+=2){
-        const hash=((x*73856093^y*19349663^v*83492791)>>>0)%100;
-        const shape=v===1?Math.abs(x-32)<Math.max(0,Math.min(28,((y+5)%19)*1.6+Math.floor(y/19)*5)):Math.min(((x-23)/22)**2+((y-28)/25)**2,((x-41)/20)**2+((y-31)/24)**2,((x-32)/22)**2+((y-17)/17)**2)<1+(hash%7-3)*.025;
-        if(!shape||y<3||y>58)continue;
-        const shade=Math.max(0,Math.min(3,Math.floor(3.4-y/23-x/70+(hash%9===0?.7:0))));
-        g.fillStyle(colors[shade]);g.fillRect(x,y,2,2);
-      }
-      g.generateTexture('tree-'+v,64,84);g.destroy();
-    }
+  makeTreeTextures(){
+    const src=this.textures.get('trees').getSourceImage();
+    for(let i=0;i<3;i++){const t=this.textures.createCanvas('tree-'+i,96,96);t.context.imageSmoothingEnabled=false;t.context.drawImage(src,i*48,0,48,48,0,0,96,96);t.refresh();}
   }
 
   makeNatureTextures(){
-    for(const kind of ['flowers','daisies','fern','clover','mushroom','pebbles','reeds']){
-      const g=this.make.graphics({x:0,y:0,add:false});
-      const r=(x,y,w,h,color)=>{g.fillStyle(color);g.fillRect(x,y,w,h);};
-      if(kind==='flowers'||kind==='daisies'){
-        for(const [x,y] of [[5,7],[12,3],[18,9]]){r(x,y+3,2,9,0x385b35);r(x-3,y+8,4,2,0x8aa35a);r(x-2,y,6,5,kind==='flowers'?0xb76d9c:0xf1e5c0);r(x,y-2,2,9,kind==='flowers'?0xdba0bc:0xfff5d8);r(x,y+1,2,2,0xe4b34e);}
-      }else if(kind==='mushroom'){
-        for(const [x,y] of [[6,10],[15,5]]){r(x,y+5,3,7,0xe0c5a0);r(x-3,y+1,9,5,0x984b39);r(x-1,y-1,5,3,0xc87951);r(x,y+1,2,2,0xf3d9b4);}
-      }else if(kind==='pebbles'){r(3,13,7,4,0x626c62);r(4,12,4,2,0xa4aa92);r(14,8,6,5,0x747c6c);}
-      else {for(let i=0;i<5;i++){const x=3+i*4,y=5+(i*7)%8;r(x,y,2,15-y,0x476b3b);r(x-2,y+2,4,3,0x78984c);r(x+1,y+5,4,2,0x9aad62);}}
-      g.generateTexture('nature-'+kind,24,24);g.destroy();
-    }
+    const keys={flowers:'flower',daisies:'flower',fern:'grass-a',clover:'grass-b',mushroom:'grass-c',pebbles:'rocks',reeds:'grass-c'};
+    for(const [k,v] of Object.entries(keys)){const src=this.textures.get(v).getSourceImage(),t=this.textures.createCanvas('nature-'+k,24,24);t.context.imageSmoothingEnabled=false;t.context.drawImage(src,0,0,Math.min(16,src.width),Math.min(16,src.height),0,0,24,24);t.refresh();}
   }
 
   drawTree(x,y) {
@@ -278,11 +249,7 @@ class WorldScene extends Phaser.Scene {
 
   addRock(x, y) {
     const key=Math.floor(x/32)+','+Math.floor(y/32);if(this.removed.has(key))return;
-    const g = this.add.graphics().setDepth(y+9);
-    g.fillStyle(0x3d4c42, 1);
-    g.fillPoints([{x:x-14,y:y+9},{x:x-10,y:y-5},{x:x+1,y:y-12},{x:x+14,y:y-4},{x:x+17,y:y+9}], true);
-    g.fillStyle(0x788477, 1);
-    g.fillPoints([{x:x-8,y:y-4},{x:x+1,y:y-10},{x:x+7,y:y-3}], true);
+    const g=this.add.image(x,y,'nature-pebbles').setDisplaySize(32,32).setDepth(y+9);
     const rock = this.add.zone(x, y, 22, 16);
     this.solidGroup.add(rock);
     rock.body.setSize(22, 16);
@@ -304,7 +271,8 @@ class WorldScene extends Phaser.Scene {
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px monospace;text-align:center;';
     const bar=document.createElement('div');bar.style.cssText='display:grid;grid-template-columns:repeat(9,minmax(25px,44px));gap:2px;background:#453b30;padding:4px;border:2px solid #b9a582;';
     this.itemNames=['Axe','Pickaxe','Hoe','Watering can','Radish seeds','Harvest','Wood','Stone','Radish'];
-    this.itemIcons=Array.from({length:9},(_,i)=>{if(i<6||i===8){const src=this.textures.get(i===8?'radish-3':'held-'+i).getSourceImage();const cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);return cv.toDataURL();}const cv=document.createElement('canvas');cv.width=cv.height=24;const ctx=cv.getContext('2d');ctx.fillStyle=i===6?'#563b29':'#515a59';ctx.fillRect(4,6,16,13);ctx.fillStyle=i===6?'#a77a4b':'#a0a9a5';ctx.fillRect(5,5,13,10);ctx.fillStyle=i===6?'#d2ad73':'#c4cfca';ctx.fillRect(6,6,5,3);return cv.toDataURL();});
+    this.itemIcons=Array.from({length:9},(_,i)=>{const src=this.textures.get(i<6?'held-'+i:['item-wood','item-stone','item-radish'][i-6]).getSourceImage();const cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);return cv.toDataURL();});
+
     const slot=(i,hot)=>{const el=document.createElement('button');el.type='button';el.style.cssText='position:relative;aspect-ratio:1;width:100%;min-width:0;padding:2px;border:2px solid #81745e;box-shadow:inset 2px 2px #51483b,inset -2px -2px #c5b69b;background:#a6987f;color:white;cursor:pointer;';if(i>=0){el.title=this.itemNames[i];const img=document.createElement('img');img.src=this.itemIcons[i];img.style.cssText='width:85%;height:85%;object-fit:contain;image-rendering:pixelated;pointer-events:none;';el.append(img);const count=document.createElement('span');count.style.cssText='position:absolute;bottom:1px;right:3px;font:bold 12px monospace;text-shadow:1px 1px #201b17;';el.append(count);el.count=count;if(hot){const n=document.createElement('span');n.textContent=i+1;n.style.cssText='position:absolute;top:1px;left:3px;font:10px monospace;color:#fff;text-shadow:1px 1px #222';el.append(n);el.onclick=()=>{this.selected=i;this.refreshFarmUI();el.blur();};}}return el;};
     this.slots=Array.from({length:9},(_,i)=>{const el=slot(i,true);bar.append(el);return el;});
     this.farmStatus=document.createElement('div');this.farmStatus.style.cssText='padding:4px;text-shadow:1px 1px #222;';
@@ -379,42 +347,12 @@ class WorldScene extends Phaser.Scene {
   }
 
   makeCharacterAssets(){
-    const make=(key,w,h,paint)=>{if(this.textures.exists(key))return;const g=this.make.graphics({x:0,y:0,add:false});const r=(x,y,w,h,col)=>{g.fillStyle(col);g.fillRect(x,y,w,h);};paint(r,g);g.generateTexture(key,w,h);g.destroy();};
-    const ink=0x342c2a,skin=0xd5a17b,light=0xf1c49a,hair=0x553b2c,shirt=0x547b72,denim=0x46566b;
-    for(const dir of ['down','up','left','right'])for(let frame=0;frame<6;frame++){
-      make('farmer-'+dir+'-'+frame,40,56,(r)=>{
-        const side=dir==='left'||dir==='right',back=dir==='up',step=[0,2,4,0,-4,-2][frame],bob=frame===2||frame===5?1:0;
-        r(11,32,18,12,ink);r(12,33,16,10,denim);
-        for(let i=0;i<2;i++){const x=12+i*9,dy=i?step:-step;r(x,39,7,9+dy,ink);r(x+1,39,5,8+dy,denim);r(x,46+dy,8,5,0x49382d);r(x+1,46+dy,6,2,0x96704b);}
-        r(10,21+bob,20,15,ink);r(11,22+bob,18,13,shirt);r(12,23+bob,4,10,0x76958a);
-        r(15,25+bob,10,11,denim);r(14,22+bob,3,10,denim);r(24,22+bob,3,10,denim);r(16,27+bob,8,5,0x64758a);r(16,24+bob,2,2,0xd2b16b);r(24,24+bob,2,2,0xd2b16b);
-        for(let i=0;i<2;i++){const x=i?29:5,dy=Math.round((i?step:-step)/2);r(x,23+bob+dy,6,11,ink);r(x+1,24+bob+dy,4,6,shirt);r(x+1,30+bob+dy,4,5,skin);}
-        r(15,17+bob,10,6,skin);r(10,5+bob,20,15,ink);r(12,6+bob,16,14,skin);r(14,8+bob,12,9,light);
-        r(9,3+bob,22,8,ink);r(12,1+bob,16,4,ink);r(11,4+bob,18,6,hair);r(14,3+bob,11,3,0x916345);
-        if(back){r(11,8+bob,18,12,hair);r(13,9+bob,4,8,0x795237);r(18,18+bob,7,3,skin);}
-        else if(side){const x=dir==='left'?12:25;r(x,12+bob,2,3,ink);r(dir==='left'?10:28,15+bob,3,3,skin);r(dir==='left'?24:11,8+bob,5,9,hair);}
-        else{r(14,12+bob,2,3,ink);r(24,12+bob,2,3,ink);r(19,15+bob,2,2,skin);r(17,18+bob,6,1,0xa76c56);}
-      });
-    }
-    for(let t=0;t<6;t++)make('held-'+t,32,40,(r)=>{
-      if(t<3){r(14,9,5,29,ink);r(15,10,3,27,0xa67b49);r(15,12,1,22,0xd0a46a);
-        if(t===0){r(9,3,16,13,ink);r(10,4,14,11,0x879b9d);r(19,5,5,9,0xc9d6d2);r(10,7,4,6,0x52666a);}
-        if(t===1){r(3,8,26,4,ink);r(6,4,20,6,0x819597);r(9,4,14,2,0xd2ddda);r(3,10,5,5,0x64777a);r(24,10,5,5,0x64777a);}
-        if(t===2){r(14,5,14,7,ink);r(15,6,12,5,0xa4b4b0);r(23,9,5,7,0x758b8b);}
-      }else if(t===3){r(6,15,20,17,ink);r(8,16,16,14,0x789fa6);r(9,17,4,11,0xaac7c8);r(2,10,9,12,0x54747d);r(4,12,4,7,ink);r(24,17,4,4,0x789fa6);r(27,12,4,8,0x9db9bd);r(26,10,6,3,ink);}
-      else if(t===4){r(9,13,15,21,ink);r(10,14,13,19,0xd4b680);r(12,16,9,4,0xefe0af);r(15,22,4,7,0x65894a);r(12,22,4,3,0x8eaa59);}
-      else{r(12,18,8,13,skin);r(12,14,2,9,light);r(15,12,2,10,light);r(18,15,2,9,light);}
-    });
-    for(let stage=0;stage<4;stage++)make('radish-'+stage,32,32,(r)=>{
-      if(stage===0){r(14,20,4,2,0xc6a077);return;}
-      const leaves=stage===1?2:stage===2?4:5;
-      for(let i=0;i<leaves;i++){const dx=(i%2?1:-1)*(3+Math.floor(i/2)*3),h=5+stage*2+(i%3);for(let j=0;j<h;j++){const x=16+Math.round(dx*j/h),y=21-j;r(x-2,y,5,2,0x345b36);r(x-1,y,3,1,i%2?0x83a94e:0x608c42);}}
-      if(stage===3){r(10,19,12,8,0x8c3c56);r(11,18,10,10,0xc54e70);r(13,18,6,3,0xe98ca0);r(12,21,3,4,0xf0a3b2);r(14,27,4,2,0xe6c4b3);r(16,29,1,2,0xd6b39d);}
-    });
+    const src=this.textures.get('item-radish').getSourceImage(),t=this.textures.createCanvas('held-5',16,16);t.context.drawImage(src,0,0,16,16);t.refresh();
   }
+
   drawPlayer(container){
     const shadow=this.add.graphics();shadow.fillStyle(0x26352a,.35);shadow.fillEllipse(0,22,26,9);
-    this.playerArt=this.add.image(0,0,'farmer-down-0').setOrigin(.5,.55);
+    this.playerArt=this.add.image(0,0,'idle-down',0).setOrigin(.5,.65).setScale(2);
     this.heldArt=this.add.image(14,8,'held-0').setOrigin(.5,.8);
     container.add([shadow,this.playerArt,this.heldArt]);this.facing='down';
   }
@@ -422,9 +360,13 @@ class WorldScene extends Phaser.Scene {
     const moving=!!(vx||vy),now=this.time.now,active=now<(this.swingUntil||0);
     if(!active&&moving)this.facing=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
     const frame=moving&&!active?Math.floor(now/(this.keys.SHIFT.isDown?65:95))%6:0;
-    this.playerArt.setTexture('farmer-'+this.facing+'-'+frame);
+    const dir=['left','right'].includes(this.facing)?'side':this.facing;
+    const mining=active&&this.swingTool===1;
+    const mode=mining?'minning':moving?(this.keys.SHIFT.isDown?'run':'walk'):'idle';
+    const idx=mining?Math.min(6,Math.floor((420-(this.swingUntil-now))/60)):Math.floor(now/(moving?90:180))%6;
+    this.playerArt.setTexture(mode+'-'+dir,idx).setFlipX(this.facing==='left');
     const side=this.facing==='left'?-1:1;
-    this.heldArt.setVisible(active||this.selected<6);this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));this.heldArt.setScale((active?this.swingTool:this.selected)<5?2:1);
+    this.heldArt.setVisible(!mining&&(active||this.selected<5));this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));this.heldArt.setScale((active?this.swingTool:this.selected)<5?2:1);
     this.heldArt.setPosition(side*13,8+(moving?Math.round(Math.sin(now/90)*2):0));
     this.heldArt.setFlipX(side<0);
     const t=active?1-(this.swingUntil-now)/420:0;
