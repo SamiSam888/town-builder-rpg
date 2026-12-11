@@ -16,7 +16,7 @@ class WorldScene extends Phaser.Scene {
     this.makeTreeTextures();
     this.drawWorld();
 
-    this.player = this.add.container(58*TILE, 35*TILE);
+    this.player = this.add.container(52*TILE, 35*TILE);
     this.drawPlayer(this.player);
     this.physics.add.existing(this.player);
     this.player.body.setSize(18, 15).setOffset(-9, 12);
@@ -55,36 +55,54 @@ class WorldScene extends Phaser.Scene {
     // Create collision group before adding trees, buildings, and other obstacles.
     this.solidGroup = this.physics.add.staticGroup();
     this.chunks = new Map();
-    this.roads = [[[23,74],[53,74],[76,67],[79,55],[92,45],[112,29],[120,24]],[[58,35],[65,43],[77,46],[92,45]],[[76,67],[89,80],[105,88],[125,89],[146,89]],[[58,35],[37,27],[20,17]],[[146,89],[146,63],[128,42]]];
-    this.addBuilding(54*TILE,31*TILE,180,130,0x78634b,0x493b32,'YOUR HOUSE');
+    this.roads = [[[52,35],[61,35],[70,40],[82,40],[91,46],[102,40],[112,29],[122,29]],[[91,46],[91,59],[99,72],[111,83],[125,89],[146,89]],[[99,72],[82,77],[60,79],[40,76],[23,79]],[[146,89],[146,63],[128,42]],[[82,40],[81,24],[70,15],[48,13],[20,13]]];
+    // Precompute terrain once; rendering, collision and minimap share the same data.
+    this.terrainGrid=Array.from({length:112},(_,y)=>Array.from({length:192},(_,x)=>this.classifyTerrain(x,y)));
+    this.addBuilding(48*TILE,30*TILE,180,130,0x78634b,0x493b32,'YOUR HOUSE');
     this.addBuilding(141*TILE,78*TILE,190,140,0x8b7657,0x51463b,'OLD GENERAL STORE');
     this.addBuilding(155*TILE,78*TILE,220,150,0x786b59,0x493f39,'COMMUNITY HALL');
     this.addBuilding(156*TILE,96*TILE,180,125,0x74604b,0x493c33,'OLD WORKSHOP');
     this.addBuilding(132*TILE,96*TILE,160,120,0x9a7959,0x694a3d,'VACANT COTTAGE');
     this.addBuilding(165*TILE,86*TILE,160,120,0x8d795c,0x514b43,'OLD INN');
+    this.add.text(73*32,37*32,'TOWN TRAIL →',{fontFamily:'monospace',fontSize:'12px',color:'#f3dfac',backgroundColor:'#59432f',padding:{x:6,y:4}}).setDepth(9000);
     this.addBuilding(116*TILE,34*TILE,128,96,0x796449,0x493c33,'FISHING SHACK');
   }
 
   shore(x) { return 5+(x-102)*0.56+3*Math.sin(x/11); }
 
-  terrain(x,y) {
+  terrain(x,y) { return this.terrainGrid[y]?.[x] || 'water'; }
+
+  farmNorth(x) { return 20+Math.round(2*Math.sin(x/8)+Math.sin(x/3)); }
+  farmSouth(x) { return 61+Math.round(2*Math.sin(x/9)); }
+
+  classifyTerrain(x,y) {
     if(x<0||y<0||x>=192||y>=112) return 'water';
     if(x>=120&&x<=124&&y>=8&&y<=32) return 'dock';
     if(x>=102&&y<this.shore(x)) return 'water';
+    let distance=Infinity;
     for(const road of this.roads) for(let i=1;i<road.length;i++){
-      const [ax,ay]=road[i-1], [bx,by]=road[i];
-      const dx=bx-ax,dy=by-ay,t=Phaser.Math.Clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
-      if(Math.hypot(x-ax-t*dx,y-ay-t*dy)<1.9) return 'road';
+      const [ax,ay]=road[i-1],[bx,by]=road[i],dx=bx-ax,dy=by-ay;
+      const t=Phaser.Math.Clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
+      distance=Math.min(distance,Math.hypot(x-ax-t*dx,y-ay-t*dy));
     }
-    if(x>=40&&x<=70&&y>=23&&y<=59) return 'farm';
-    const ridge=61+Math.round(4*Math.sin(x/12));
-    if(x>=8&&x<=112&&Math.abs(y-ridge)<1.3) return 'cliff';
-    const ridge2=38+Math.round(4*Math.sin(y/8));
-    if(y>=4&&y<=56&&Math.abs(x-ridge2)<1.3) return 'cliff';
+    const north=this.farmNorth(x),south=this.farmSouth(x);
+    if(x<=72&&y>=north-2&&y<=south+1){
+      if(y<=north) return 'cliff';
+      if(y>=south) return 'valleycliff';
+      if(x===72) return y>=38&&y<=42?'road':'fence';
+      if(x<4) return 'forestwall';
+      return distance<1.8?'road':'farm';
+    }
+    if(distance<1.8) return 'road';
+    if(x<73&&y<north-2) return 'mountain';
+    if(x<75&&y>south) return 'woods';
     if(x>=135&&x<=160&&y>=84&&y<=93) return 'plaza';
-    if(x<36&&y<29) return 'mountain';
-    if(x<65&&y>76) return 'woods';
     if(x>=102&&y<this.shore(x)+2.5) return 'sand';
+    // Irregular escarpments beside the mountain approach and valley road.
+    if(x>=75&&x<=88&&y>=18&&y<=34&&Math.abs(x-(75+Math.round(2*Math.sin(y/4))))<=1) return 'cliff';
+    if(x>=80&&x<=125&&Math.abs(y-(67+Math.round(3*Math.sin(x/7))))<=1&&distance>3) return 'valleycliff';
+    if(x>=76&&x<=130&&y>=35&&y<=86&&distance>=2.5&&distance<3.6&&(Math.floor(x/9)+Math.floor(y/11))%3!==0) return 'fence';
+    if(x<3||y<2||x>189||y>109) return 'forestwall';
     return 'grass';
   }
 
@@ -99,7 +117,7 @@ class WorldScene extends Phaser.Scene {
       if(this.chunks.has(id)) continue;
       const before=new Set(this.children.list);
       const g=this.add.graphics().setDepth(-100);
-      const palette={grass:0x58764b,woods:0x405f40,mountain:0x777d70,farm:0x8a704d,road:0xa58b60,water:0x477d89,sand:0xc0ae7e,dock:0x94704c,cliff:0x75634d,plaza:0x9d9983};
+      const palette={grass:0x58764b,woods:0x405f40,mountain:0x777d70,farm:0x8a704d,road:0xa58b60,water:0x477d89,sand:0xc0ae7e,dock:0x94704c,cliff:0x75634d,plaza:0x9d9983,valleycliff:0x625442,fence:0x64804a,forestwall:0x304c35};
       for(let y=j*16;y<j*16+16;y++) for(let x=i*16;x<i*16+16;x++){
         const type=this.terrain(x,y),px=x*32,py=y*32,n=((x*73856093 ^ y*19349663)>>>0)%101;
         g.fillStyle(palette[type]);g.fillRect(px,py,32,32);
@@ -107,8 +125,10 @@ class WorldScene extends Phaser.Scene {
         if(type==='water'){g.fillStyle(0x9bc4c3,.28);g.fillRect(px+5,py+8+n%15,14,2);}
         if(type==='dock'){g.lineStyle(1,0x59442e,.8);g.lineBetween(px,py+1,px+32,py+1);}
         if(type==='grass'||type==='woods'){g.fillStyle(0x9ab16c,.55);g.fillRect(px+5+n%17,py+9,2,4);}
-        if(type==='farm'){g.fillStyle(0x64804a);g.fillRect(px,py,32,32);if(n<45){g.fillStyle(0x385a36);for(let k=0;k<4;k++)g.fillRect(px+5+k*5,py+13-k%2*5,3,9+k%3);}if(n%13===0&&Math.hypot(x-54,y-31)>5&&Math.hypot(x-58,y-35)>5)this.drawTree(px+16,py+16);else if(n%17===0&&Math.hypot(x-54,y-31)>5&&Math.hypot(x-58,y-35)>5)this.addRock(px+16,py+16);}
-        if(type==='cliff'){g.fillStyle(0x4d463c);g.fillRect(px,py+8,32,24);g.fillStyle(0x93816a);g.fillRect(px+2,py+8,28,5);g.fillStyle(0x63804c);g.fillRect(px,py,32,7);g.fillStyle(0x635747);g.fillRect(px+8+n%9,py+15,3,15);}
+        if(type==='farm'){g.fillStyle(0x64804a);g.fillRect(px,py,32,32);if(n<45){g.fillStyle(0x385a36);for(let k=0;k<4;k++)g.fillRect(px+5+k*5,py+13-k%2*5,3,9+k%3);}if(n%13===0&&Math.hypot(x-48,y-30)>5&&Math.hypot(x-52,y-35)>5)this.drawTree(px+16,py+16);else if(n%17===0&&Math.hypot(x-48,y-30)>5&&Math.hypot(x-52,y-35)>5)this.addRock(px+16,py+16);}
+        if(type==='cliff'||type==='valleycliff'){g.fillStyle(0x4d463c);g.fillRect(px,py+8,32,24);g.fillStyle(0x93816a);g.fillRect(px+2,py+8,28,5);g.fillStyle(0x63804c);g.fillRect(px,py,32,7);g.fillStyle(0x635747);g.fillRect(px+8+n%9,py+15,3,15);}
+        if(type==='forestwall'){if((x+y)%2===0)this.drawTree(px+16,py+16);}
+        if(type==='fence'){const vertical=this.terrain(x,y-1)==='fence'||this.terrain(x,y+1)==='fence';g.fillStyle(0x493a29);if(vertical){g.fillRect(px+10,py,12,32);g.fillStyle(0xa18151);g.fillRect(px+12,py,4,32);g.fillRect(px+8,py+8,16,8);}else{g.fillRect(px,py+10,32,13);g.fillStyle(0xa18151);g.fillRect(px,py+11,32,4);g.fillRect(px+12,py+6,7,22);}}
         if(type==='plaza'){g.lineStyle(1,0x777766,.5);g.strokeRect(px+1,py+1,30,30);}
         if((type==='woods'&&n<23)||(type==='grass'&&n<3&&(x<40||y>100||x>170))) this.drawTree(px+16,py+16);
         if(type==='mountain'&&n<20) this.addRock(px+16,py+16);
@@ -117,8 +137,8 @@ class WorldScene extends Phaser.Scene {
       for(let y=j*16;y<j*16+16;y++){
         let x=i*16;
         while(x<i*16+16){
-          if(!['water','cliff'].includes(this.terrain(x,y))){x++;continue;}
-          const first=x;while(x<i*16+16&&['water','cliff'].includes(this.terrain(x,y)))x++;
+          if(!['water','cliff','valleycliff','forestwall','fence'].includes(this.terrain(x,y))){x++;continue;}
+          const first=x;while(x<i*16+16&&['water','cliff','valleycliff','forestwall','fence'].includes(this.terrain(x,y)))x++;
           const z=this.add.zone((first+x)*16,y*32+16,(x-first)*32,32);this.solidGroup.add(z);z.body.updateFromGameObject();
         }
       }
@@ -193,7 +213,7 @@ class WorldScene extends Phaser.Scene {
 
   createMinimap() {
     const g=this.make.graphics({x:0,y:0,add:false});
-    const colors={grass:0x78915e,farm:0x9ba36a,woods:0x34553b,mountain:0x858a7c,road:0xc6aa78,water:0x4c8596,sand:0xcbbb8d,dock:0xa47a4d,cliff:0x655744,plaza:0xb3ac92};
+    const colors={grass:0x78915e,farm:0x9ba36a,woods:0x34553b,mountain:0x858a7c,road:0xc6aa78,water:0x4c8596,sand:0xcbbb8d,dock:0xa47a4d,cliff:0x655744,plaza:0xb3ac92,valleycliff:0x655744,fence:0x79593c,forestwall:0x294532};
     for(let y=0;y<112;y++)for(let x=0;x<192;x++){g.fillStyle(colors[this.terrain(x,y)]);g.fillRect(x,y,1,1);}
     g.generateTexture('regional-map',192,112);g.destroy();
     // DOM overlay stays fixed regardless of camera zoom and scrolling.
@@ -247,7 +267,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   addWorldLabels() {
-    for(const [x,y,label] of [[20,12,'NORTHRIDGE MOUNTAINS'],[56,26,'YOUR FARM'],[27,79,'WILLOW WOODS'],[122,34,'LAKESIDE DOCKS'],[148,69,'HEARTHWOOD']]){
+    for(const [x,y,label] of [[20,12,'NORTHRIDGE MOUNTAINS'],[48,24,'YOUR FARM'],[27,79,'WILLOW WOODS'],[122,34,'LAKESIDE DOCKS'],[148,69,'HEARTHWOOD']]){
       this.add.text(x*32,y*32,label,{fontFamily:'DM Mono',fontSize:'15px',color:'#f0dfb4',backgroundColor:'#26372d',padding:{x:8,y:5}}).setOrigin(.5).setDepth(9000);
     }
   }
