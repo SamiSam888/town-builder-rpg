@@ -280,23 +280,32 @@ class WorldScene extends Phaser.Scene {
   }
   saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,day:this.day}));}catch{}}
   createFarmUI(){
-    const host=document.getElementById('game'), panel=document.createElement('div');
-    panel.style.cssText='position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;background:#25372e;border:2px solid #b7a174;border-radius:6px;padding:6px;color:#f5e5bd;font:12px monospace;text-align:center;';
-    const bar=document.createElement('div');bar.style.cssText='display:flex;gap:4px;justify-content:center;';
-    this.slots=this.tools.map(([icon,name],i)=>{const b=document.createElement('button');b.type='button';b.title=name;b.style.cssText='width:48px;height:48px;border:2px solid #887854;background:#3e4b39;color:#fff;font:20px sans-serif;cursor:pointer;border-radius:4px;';b.onclick=()=>{this.selected=i;this.refreshFarmUI();b.blur();};bar.append(b);return b;});
-    this.farmStatus=document.createElement('div');this.farmStatus.style.padding='4px';
-    this.farmNotice=document.createElement('div');this.farmNotice.style.cssText='min-height:14px;color:#e6c68b;';
-    panel.append(bar,this.farmStatus,this.farmNotice);host.append(panel);
-    const inv=document.createElement('div');inv.style.cssText='position:absolute;left:12px;top:12px;z-index:9;background:#25372e;border:2px solid #b7a174;padding:12px;color:#f5e5bd;font:14px monospace;white-space:pre-line;display:none;';host.append(inv);this.inventoryPanel=inv;
-    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-6]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(e.key.toLowerCase()==='i'){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key.toLowerCase()==='n')this.nextDay();});
-    this.input.on('pointerdown',p=>{if(p.leftButtonDown())this.useTool(p);});
+    const host=document.getElementById('game');
+    const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px monospace;text-align:center;';
+    const bar=document.createElement('div');bar.style.cssText='display:grid;grid-template-columns:repeat(9,minmax(25px,44px));gap:2px;background:#453b30;padding:4px;border:2px solid #b9a582;';
+    this.itemNames=['Axe','Pickaxe','Hoe','Watering can','Radish seeds','Harvest','Wood','Stone','Radish'];
+    this.itemIcons=Array.from({length:9},(_,i)=>{if(i<6||i===8){const src=this.textures.get(i===8?'radish-3':'held-'+i).getSourceImage();const cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);return cv.toDataURL();}const cv=document.createElement('canvas');cv.width=cv.height=24;const ctx=cv.getContext('2d');ctx.fillStyle=i===6?'#563b29':'#515a59';ctx.fillRect(4,6,16,13);ctx.fillStyle=i===6?'#a77a4b':'#a0a9a5';ctx.fillRect(5,5,13,10);ctx.fillStyle=i===6?'#d2ad73':'#c4cfca';ctx.fillRect(6,6,5,3);return cv.toDataURL();});
+    const slot=(i,hot)=>{const el=document.createElement('button');el.type='button';el.style.cssText='position:relative;aspect-ratio:1;width:100%;min-width:0;padding:2px;border:2px solid #81745e;box-shadow:inset 2px 2px #51483b,inset -2px -2px #c5b69b;background:#a6987f;color:white;cursor:pointer;';if(i>=0){el.title=this.itemNames[i];const img=document.createElement('img');img.src=this.itemIcons[i];img.style.cssText='width:85%;height:85%;object-fit:contain;image-rendering:pixelated;pointer-events:none;';el.append(img);const count=document.createElement('span');count.style.cssText='position:absolute;bottom:1px;right:3px;font:bold 12px monospace;text-shadow:1px 1px #201b17;';el.append(count);el.count=count;if(hot){const n=document.createElement('span');n.textContent=i+1;n.style.cssText='position:absolute;top:1px;left:3px;font:10px monospace;color:#fff;text-shadow:1px 1px #222';el.append(n);el.onclick=()=>{this.selected=i;this.refreshFarmUI();el.blur();};}}return el;};
+    this.slots=Array.from({length:9},(_,i)=>{const el=slot(i,true);bar.append(el);return el;});
+    this.farmStatus=document.createElement('div');this.farmStatus.style.cssText='padding:4px;text-shadow:1px 1px #222;';
+    this.farmNotice=document.createElement('div');this.farmNotice.style.cssText='min-height:14px;color:#ffe3a5;text-shadow:1px 1px #222;';
+    panel.append(this.farmNotice,bar,this.farmStatus);host.append(panel);
+    const inv=document.createElement('div');inv.style.cssText='position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:10;background:#c8b99d;border:4px solid #554735;box-shadow:0 8px 40px #0009;padding:14px;color:#382e24;font:bold 14px monospace;display:none;width:min(430px,85%);box-sizing:border-box;';
+    const title=document.createElement('div');title.textContent='Inventory · E / Esc to close';title.style.marginBottom='10px';inv.append(title);
+    const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(9,1fr);gap:3px;';
+    this.bagSlots=Array.from({length:27},(_,i)=>{const el=slot(i<4?[6,7,8,4][i]:-1,false);grid.append(el);return el;});inv.append(grid);
+    const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
+    const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
+    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
+    this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.selected<6)this.useTool(p);});
+    this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
     this.events.once('shutdown',()=>{panel.remove();inv.remove();});this.refreshFarmUI();
   }
   refreshFarmUI(){
-    this.slots.forEach((b,i)=>{b.textContent=(i+1)+' '+this.tools[i][0];b.style.borderColor=i===this.selected?'#ffe3a0':'#887854';b.style.background=i===this.selected?'#77613d':'#3e4b39';});
-    this.farmStatus.textContent='Day '+this.day+' · '+this.tools[this.selected][1]+' · I: Bag · N: Next day';
-    this.inventoryPanel.textContent='INVENTORY (I)\nWood: '+this.bag.wood+'\nStone: '+this.bag.stone+'\nRadish seeds: '+this.bag.seeds+'\nRadishes: '+this.bag.radish;
-    const header=document.querySelector('#day-label');if(header)header.textContent='Day '+this.day;
+    const counts=[null,null,null,null,this.bag.seeds,null,this.bag.wood,this.bag.stone,this.bag.radish];
+    for(const group of [this.slots,this.inventoryHot])group.forEach((b,i)=>{b.count.textContent=counts[i]??'';b.style.borderColor=i===this.selected?'#fff4cd':'#81745e';b.style.background=i===this.selected?'#c9b88c':'#a6987f';});
+    [6,7,8,4].forEach((id,i)=>{this.bagSlots[i].count.textContent=counts[id];});
+    this.farmStatus.textContent='Day '+this.day+' · '+this.itemNames[this.selected]+' · E: Inventory · N: Next day';
   }
   notice(s){this.farmNotice.textContent=s;}
   drawPlot(x,y){
@@ -391,7 +400,7 @@ class WorldScene extends Phaser.Scene {
     const frame=moving&&!active?Math.floor(now/(this.keys.SHIFT.isDown?65:95))%6:0;
     this.playerArt.setTexture('farmer-'+this.facing+'-'+frame);
     const side=this.facing==='left'?-1:1;
-    this.heldArt.setTexture('held-'+(active?this.swingTool:this.selected));
+    this.heldArt.setVisible(active||this.selected<6);this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));
     this.heldArt.setPosition(side*13,8+(moving?Math.round(Math.sin(now/90)*2):0));
     this.heldArt.setFlipX(side<0);
     const t=active?1-(this.swingUntil-now)/420:0;
@@ -425,6 +434,7 @@ class WorldScene extends Phaser.Scene {
     if (this.keys.W.isDown || this.keys.UP.isDown) vy -= speed;
     if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += speed;
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
+    if(this.inventoryPanel?.style.display==='block'){vx=0;vy=0;}
     body.setVelocity(vx, vy);
     this.animatePlayer(vx,vy);
     this.player.setDepth(this.player.y+22);
