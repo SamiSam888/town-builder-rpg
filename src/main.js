@@ -263,17 +263,17 @@ class WorldScene extends Phaser.Scene {
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
     this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
     this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.energy=save.energy??100;this.selected=0;
-    this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['✋','Harvest']];
+    this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
   saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,day:this.day,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px monospace;text-align:center;';
     const bar=document.createElement('div');bar.style.cssText='display:grid;grid-template-columns:repeat(9,minmax(25px,44px));gap:2px;background:#453b30;padding:4px;border:2px solid #b9a582;';
-    this.itemNames=['Axe','Pickaxe','Hoe','Watering can','Radish seeds','Harvest','Wood','Stone','Radish'];
+    this.itemNames=['Axe','Pickaxe','Hoe','Watering can','Radish seeds','Empty','Wood','Stone','Radish'];
     this.itemIcons=Array.from({length:9},(_,i)=>{const src=this.textures.get(i<6?'held-'+i:['item-wood','item-stone','item-radish'][i-6]).getSourceImage();const cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);return cv.toDataURL();});
 
-    const slot=(i,hot)=>{const el=document.createElement('button');el.type='button';el.style.cssText='position:relative;aspect-ratio:1;width:100%;min-width:0;padding:2px;border:2px solid #81745e;box-shadow:inset 2px 2px #51483b,inset -2px -2px #c5b69b;background:#a6987f;color:white;cursor:pointer;';if(i>=0){el.title=this.itemNames[i];const img=document.createElement('img');img.src=this.itemIcons[i];img.style.cssText='width:85%;height:85%;object-fit:contain;image-rendering:pixelated;pointer-events:none;';el.append(img);const count=document.createElement('span');count.style.cssText='position:absolute;bottom:1px;right:3px;font:bold 12px monospace;text-shadow:1px 1px #201b17;';el.append(count);el.count=count;if(hot){const n=document.createElement('span');n.textContent=i+1;n.style.cssText='position:absolute;top:1px;left:3px;font:10px monospace;color:#fff;text-shadow:1px 1px #222';el.append(n);el.onclick=()=>{this.selected=i;this.refreshFarmUI();el.blur();};}}return el;};
+    const slot=(i,hot)=>{const el=document.createElement('button');el.type='button';el.style.cssText='position:relative;aspect-ratio:1;width:100%;min-width:0;padding:2px;border:2px solid #81745e;box-shadow:inset 2px 2px #51483b,inset -2px -2px #c5b69b;background:#a6987f;color:white;cursor:pointer;';if(i>=0){el.title=this.itemNames[i];const img=document.createElement('img');img.src=this.itemIcons[i];img.style.cssText='width:85%;height:85%;object-fit:contain;image-rendering:pixelated;pointer-events:none;';if(i!==5)el.append(img);const count=document.createElement('span');count.style.cssText='position:absolute;bottom:1px;right:3px;font:bold 12px monospace;text-shadow:1px 1px #201b17;';el.append(count);el.count=count;if(hot){const n=document.createElement('span');n.textContent=i+1;n.style.cssText='position:absolute;top:1px;left:3px;font:10px monospace;color:#fff;text-shadow:1px 1px #222';el.append(n);el.onclick=()=>{this.selected=i;this.refreshFarmUI();el.blur();};}}return el;};
     this.slots=Array.from({length:9},(_,i)=>{const el=slot(i,true);bar.append(el);return el;});
     this.farmStatus=document.createElement('div');this.farmStatus.style.cssText='padding:4px;text-shadow:1px 1px #222;';
     this.farmNotice=document.createElement('div');this.farmNotice.style.cssText='min-height:14px;color:#ffe3a5;text-shadow:1px 1px #222;';
@@ -286,7 +286,7 @@ class WorldScene extends Phaser.Scene {
     const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
     const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
     this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
-    this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex'&&this.selected<6)this.useTool(p);});
+    this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useTool(p);});
     this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
     this.events.once('shutdown',()=>{panel.remove();inv.remove();});this.refreshFarmUI();
   }
@@ -328,7 +328,14 @@ class WorldScene extends Phaser.Scene {
     const w=this.cameras.main.getWorldPoint(pointer.x,pointer.y),{x,y,key,r,hitX,hitY}=this.targetAt(w);
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)>80)return this.notice('Move closer.');
     if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+420;
-    const p=this.plots.get(key),tool=this.selected;if(tool>5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
+    const p=this.plots.get(key),tool=this.selected;
+    if(p?.crop&&p.age>=3&&!r){
+      this.swingUntil=this.time.now+420;this.swingTool=5;this.picking=true;
+      const dx=hitX-this.player.x,dy=hitY-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;p.crop=false;p.age=0;this.bag.radish++;this.bag.seeds++;this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice('+1 radish, +1 seed');});
+      return;
+    }
+    this.picking=false;if(tool>=5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
     this.swingUntil=this.time.now+420;this.swingTool=tool;
     const dx=hitX-this.player.x,dy=hitY-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
     this.time.delayedCall(150,()=>this.toolEffect(hitX,hitY,tool));
@@ -377,12 +384,12 @@ class WorldScene extends Phaser.Scene {
     if(!active&&moving)this.facing=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
     const frame=moving&&!active?Math.floor(now/(this.keys.SHIFT.isDown?65:95))%6:0;
     const dir=['left','right'].includes(this.facing)?'side':this.facing;
-    const mining=active&&this.swingTool===1;
+    const picking=active&&this.picking;const mining=active&&this.swingTool===1;
     const mode=mining?'minning':active?'idle':moving?(this.keys.SHIFT.isDown?'run':'walk'):'idle';
     const idx=mining?Math.min(6,Math.floor((420-(this.swingUntil-now))/60)):Math.floor(now/(moving?90:180))%6;
-    this.playerArt.setTexture(mode+'-'+dir,idx).setFlipX(this.facing==='left');
+    this.playerArt.setTexture(mode+'-'+dir,idx).setFlipX(this.facing==='left');const bend=picking?Math.sin(Math.PI*Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1)):0;this.playerArt.setScale(2,2-.28*bend).setY(8*bend);
     const side=this.facing==='left'?-1:1;
-    this.heldArt.setVisible(!mining&&(active||this.selected<5));this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));this.heldArt.setScale((active?this.swingTool:this.selected)<5?2:1);
+    this.heldArt.setVisible(!picking&&!mining&&(active||this.selected<5));this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));this.heldArt.setScale((active?this.swingTool:this.selected)<5?2:1);
     const phase=active?Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1):0;const swing=active?Math.sin(phase*Math.PI):0;const fx=this.facing==='left'?-1:this.facing==='right'?1:0,fy=this.facing==='up'?-1:this.facing==='down'?1:0;this.heldArt.setPosition((fx||side)* (12+10*swing),10+fy*8*swing+(moving&&!active?Math.round(Math.sin(now/90)*2):0));
     this.heldArt.setFlipX(side<0);
     const t=active?1-(this.swingUntil-now)/420:0;
