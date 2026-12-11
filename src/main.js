@@ -88,9 +88,9 @@ class WorldScene extends Phaser.Scene {
 
   createHome(){
     this.input.keyboard.on('keydown-F',()=>{
+      if(this.dialogPanel?.style.display==='block'){this.dialogPanel.style.display='none';return;}
       if(this.insideHome){this.leaveHome();return;}
-      if(Phaser.Math.Distance.Between(this.player.x,this.player.y,48*32,30*32+80)<115)this.enterHome();
-      else this.notice('Approach your farmhouse to enter.');
+      const d=this.doorTargets.find(d=>Math.hypot(this.player.x-d.x,this.player.y+18-d.y)<105);if(d?.shipping)this.openShipping();else if(d?.building)this.enterHome(d.label);
     });
   }
   interactionAt(w){
@@ -159,9 +159,9 @@ class WorldScene extends Phaser.Scene {
   openShipping(){
     this.inventoryPanel.style.display='block';this.shippingPanel.style.display='block';this.renderShipping();
   }
-  enterHome(){
+  enterHome(room='YOUR HOUSE'){
     if(this.insideHome)return;
-    this.insideHome=true;this.outsidePosition={x:this.player.x,y:this.player.y};
+    this.currentRoom=room;this.insideHome=true;this.outsidePosition={x:this.player.x,y:this.player.y};
     this.player.body.setVelocity(0,0);this.swingUntil=0;this.sitting=false;
     const camera=this.cameras.main;
     camera.stopFollow();camera.removeBounds();camera.setZoom(1.5);camera.centerOn(-1000,-1000);
@@ -190,6 +190,7 @@ class WorldScene extends Phaser.Scene {
     rect(-230,20,20,280,0x79513a);rect(230,20,20,280,0x79513a);
     rect(-70,-127,54,36,0x69472e);rect(-70,-127,44,26,0x91bac2);rect(-70,-127,3,26,0xe6d5ad);rect(-70,-127,44,3,0xe6d5ad);
     block(0,-117,480,42);block(-230,20,20,280);block(230,20,20,280);
+    if(room==='YOUR HOUSE'){
     rect(-145,-55,74,104,0x69452e,10002);rect(-145,-55,62,90,0xf1dfba,10002);
     rect(-145,-87,50,22,0xfff2d5,10002);
     const blanket=rect(-145,-34,62,53,0x537b70,10003);rect(-145,-57,62,5,0x9ab39a,10003);
@@ -203,14 +204,15 @@ class WorldScene extends Phaser.Scene {
     rect(155,-77,100,48,0x704b32,10002);rect(155,-80,94,36,0x9b7048,10002);block(155,-77,100,48);
     for(let i=0;i<5;i++)rect(120+i*16,-83,12,22,[0x80534c,0x647d60,0xc9a16b][i%3],10003);
     rect(-100,70,84,48,0x8e5547);rect(-100,70,72,36,0xc28a69);
+    }else{this.furnishTownRoom(room,rect,block,label);}
     rect(0,151,68,18,0x493529);const door=rect(0,145,64,20,0x8b6547,10002).setInteractive({useHandCursor:true});
     door.on('pointerdown',()=>this.leaveHome());label(0,130,'Exit · F');
-    this.homeBlanket=blanket;
+
     this.tileCursor?.setVisible(false);
     camera.fadeIn(220);
   }
   sleepAtHome(){
-    if(!this.insideHome||this.sleeping)return;
+    if(!this.insideHome||this.currentRoom!=='YOUR HOUSE'||this.sleeping)return;
     this.sleeping=true;this.player.body.setVelocity(0,0);
     this.player.body.reset(-1100,-1045);
     this.player.setVisible(false);
@@ -224,9 +226,44 @@ class WorldScene extends Phaser.Scene {
       });
     });
   }
+  furnishTownRoom(room,rect,block,label){
+    const rooms={
+      'OLD GENERAL STORE':['Mara',0xe6b18c,['Welcome to Hearthwood. The shelves are nearly empty these days.','If the town grows again, perhaps I can reopen the shop.']],
+      'COMMUNITY HALL':['Elias',0xaabed2,['This hall used to be full of people.','Those empty lots could become homes and businesses again.']],
+      'OLD WORKSHOP':['Rowan',0xc89a68,['Most of my tools are rusted, but the old workshop still stands.','Keep gathering wood and stone. We will need them to rebuild.']],
+      'VACANT COTTAGE':[null,0,[]],
+      'OLD INN':['Ada',0xd7a0ad,['We have not had a guest in months.','A lively town would bring travelers back to the inn.']],
+      'FISHING SHACK':['Finn',0x8db9b0,['The lake is quiet today.','There is still plenty of life beneath the water.']]
+    };
+    const [name,tint,lines]=rooms[room]||[null,0,[]];
+    const furniture=(x,y,w,h,c)=>{rect(x,y,w,h,0x503c2d,10002);rect(x,y-4,w-6,h-8,c,10003);block(x,y,w,h);};
+    const shelf=(x,y)=>{furniture(x,y,100,38,0x8b6948);for(let i=0;i<4;i++)rect(x-35+i*23,y-5,12,17,[0x92705a,0x6d8060,0xbba17a][i%3],10004);};
+    if(room==='OLD GENERAL STORE'){shelf(-145,-78);shelf(140,-78);furniture(0,-38,170,35,0x9c754e);}
+    else if(room==='COMMUNITY HALL'){furniture(0,-75,190,40,0x82634a);for(const x of [-145,145])for(const y of [-15,45])furniture(x,y,65,24,0x96734d);}
+    else if(room==='OLD WORKSHOP'){furniture(-140,-65,125,48,0x8d7358);furniture(140,-65,100,48,0x77736a);rect(-140,-70,28,12,0x555b5a,10004);}
+    else if(room==='OLD INN'){for(const x of [-150,150]){furniture(x,-55,65,92,0x8e8070);rect(x,-83,45,18,0xc4bba6,10004);}furniture(0,-75,100,35,0x92734f);}
+    else if(room==='FISHING SHACK'){shelf(-140,-70);furniture(140,-65,65,60,0x8d7755);for(let i=0;i<3;i++)rect(110+i*20,-90,3,35,0x574b38,10004);}
+    else {furniture(-145,-60,70,90,0x9b8c77);shelf(140,-75);}
+    for(let i=0;i<8;i++)rect(-200+(i*71)%400,45+(i*29)%65,12,3,0x806346,10001);
+    if(name){
+      const npc=this.add.sprite(-1000,-1000,'character-base','idle-base-down-0').setOrigin(.5,.84).setScale(1.25).setTint(tint).setDepth(10005).setInteractive({useHandCursor:true});
+      this.homeObjects.push(npc);block(0,-3,18,15);
+      const hint=label(0,-38,name+' · Talk').setVisible(false);
+      npc.on('pointerover',()=>{if(Math.hypot(this.player.x+1000,this.player.y+1000)<100)hint.setVisible(true);});
+      npc.on('pointerout',()=>hint.setVisible(false));
+      npc.on('pointerdown',()=>{if(Math.hypot(this.player.x+1000,this.player.y+1000)<100)this.talkToNPC(name,lines);else this.notice('Move closer to talk.');});
+    }
+  }
+  talkToNPC(name,lines){
+    if(!this.dialogPanel){
+      const p=document.createElement('div');p.style.cssText='display:none;position:absolute;bottom:18%;left:50%;transform:translateX(-50%);width:min(480px,85%);z-index:25;background:#c8b99d;color:#382e24;border:4px solid #554735;padding:12px;font-size:12px;';
+      document.getElementById('game').append(p);this.dialogPanel=p;this.events.once('shutdown',()=>p.remove());
+    }
+    let i=0;const render=()=>{const p=this.dialogPanel;p.replaceChildren();const title=document.createElement('strong');title.textContent=name;const line=document.createElement('p');line.textContent=lines[i];const next=document.createElement('button');next.textContent=i===lines.length-1?'Close':'Continue';next.onclick=()=>{if(++i>=lines.length)p.style.display='none';else render();};p.append(title,line,next);p.style.display='block';};render();
+  }
   leaveHome(){
     if(!this.insideHome||this.sleeping)return;
-    this.insideHome=false;
+    this.insideHome=false;if(this.dialogPanel)this.dialogPanel.style.display='none';
     for(const c of this.homeBlocks)c.destroy();
     for(const o of this.homeObjects)o.destroy();
     this.physics.world.setBounds(0,0,WORLD_W,WORLD_H);
@@ -391,7 +428,7 @@ class WorldScene extends Phaser.Scene {
       decay.fillStyle(0x89734c).fillRect(x-17,y+h/2-41,34,3).fillRect(x-17,y+h/2-29,34,3);
       for(const dx of [-w*.39,w*.38]){this.add.image(x+dx,y+h/2-5,'nature-fern').setOrigin(.5,1).setDepth(y+h/2+2);this.add.image(x+dx*.8,y+h/2+5,'nature-pebbles').setDepth(y+h/2+3);}
     }
-    this.doorTargets.push({x,y:y+h/2-15,label,home:label==='YOUR HOUSE'});
+    this.doorTargets.push({x,y:y+h/2-15,label,home:label==='YOUR HOUSE',building:true});
     const obstacle = this.add.zone(x, y + 15, w - 8, h - 30);
     this.solidGroup.add(obstacle);
     obstacle.body.setSize(w - 8, h - 30);
@@ -583,7 +620,7 @@ class WorldScene extends Phaser.Scene {
   useTool(pointer,worldOverride){
     if(this.pendingReport||this.insideHome||this.shippingPanel?.style.display==='block')return;
     const w=worldOverride||this.cameras.main.getWorldPoint(pointer.x,pointer.y);
-    if(!worldOverride){const target=this.interactionAt(w);if(target){if(target.home)this.enterHome();else if(target.shipping)this.openShipping();return;}}
+    if(!worldOverride){const target=this.interactionAt(w);if(target){if(target.shipping)this.openShipping();else if(target.building)this.enterHome(target.label);return;}}
     const {x,y,key,r,hitX,hitY}=this.targetAt(w);
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)>80)return this.notice('Move closer.');
     if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+420;
@@ -758,7 +795,7 @@ class WorldScene extends Phaser.Scene {
   update() {
     this.updateDayCycle(this.game.loop.delta);
     const body = this.player.body;
-    if(this.sleeping||this.pendingReport){body.setVelocity(0,0);return;}
+    if(this.sleeping||this.pendingReport||this.dialogPanel?.style.display==='block'){body.setVelocity(0,0);return;}
     const running=this.keys.SHIFT.isDown;
     const speed = running ? 230 : 150;
     body.setMaxVelocity(speed,speed);
@@ -788,7 +825,7 @@ class WorldScene extends Phaser.Scene {
     this.player.setDepth(this.insideHome?10003:this.player.y+22);
     if(this.insideHome){this.doorHint?.setVisible(false);return;}
     const p=this.input.activePointer,w=this.cameras.main.getWorldPoint(p.x,p.y),d=this.interactionAt(w);
-    this.doorHint.setVisible(!!d);if(d)this.doorHint.setPosition(d.x,d.y-24).setText(d.label+(d.home?' · Enter':d.shipping?' · Sell':''));
+    this.doorHint.setVisible(!!d);if(d)this.doorHint.setPosition(d.x,d.y-24).setText(d.label+(d.shipping?' · Sell':d.building?' · Enter':''));
     this.updateVegetation(body.velocity.x,body.velocity.y);
     this.streamChunks();
     if(this.refreshMap && this.time.now>(this.nextMapUpdate||0)){this.refreshMap();this.nextMapUpdate=this.time.now+100;}
