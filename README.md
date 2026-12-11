@@ -13,6 +13,9 @@ A browser-based pixel-art farming and town-building RPG.
 
 - **WASD** or **arrow keys** — move
 - **Shift** — walk faster
+- **C** — sit down or stand up
+- **Q** — swing your sword
+- **Mouse click** — use the selected tool on a nearby target
 
 ## Current milestone
 
