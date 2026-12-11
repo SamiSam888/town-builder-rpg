@@ -212,7 +212,7 @@ class WorldScene extends Phaser.Scene {
 
   makeTreeTextures(){
     const src=this.textures.get('trees').getSourceImage();
-    for(let i=0;i<3;i++){const t=this.textures.createCanvas('tree-'+i,96,96);t.context.imageSmoothingEnabled=false;t.context.drawImage(src,i*48,0,48,48,0,0,96,96);t.refresh();}
+    for(let i=0;i<3;i++){const t=this.textures.createCanvas('tree-'+i,96,96);t.context.imageSmoothingEnabled=false;t.context.drawImage(src,i*48,0,48,48,0,0,96,96);const im=t.context.getImageData(0,0,96,96),d=im.data;for(let p=0;p<d.length;p+=4){const r=d[p],g=d[p+1],b=d[p+2];if(d[p+3]&&r>g*1.12&&g>b*1.18&&p/4/96<76){d[p]=Math.round(r*.53);d[p+1]=Math.min(255,Math.round(g*1.25+r*.16));d[p+2]=Math.round(b*.8+12);}}t.context.putImageData(im,0,0);t.refresh();}
   }
 
   makeNatureTextures(){
@@ -308,19 +308,35 @@ class WorldScene extends Phaser.Scene {
     if(p.crop){if(!crop||!crop.scene){crop=this.add.image(px+16,py+32,'radish-'+p.age).setOrigin(.5,1).setScale(2).setDepth(-79);g.cropSprite=crop;const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)chunk.push(crop);}else crop.setTexture('radish-'+p.age);}
     else if(crop&&crop.scene){crop.destroy();g.cropSprite=null;}
   }
+  targetAt(w){
+    const tx=Math.floor(w.x/32),ty=Math.floor(w.y/32);
+    let best=null;
+    if(this.selected===0||this.selected===1){
+      for(const [key,r] of this.resources){
+        if(!r.sprite.scene||r.kind!==(this.selected===0?'tree':'rock'))continue;
+        const s=r.sprite,b=s.getBounds();if(!b.contains(w.x,w.y))continue;
+        const px=Math.floor((w.x-b.x)/b.width*s.frame.width),py=Math.floor((w.y-b.y)/b.height*s.frame.height);
+        if(this.textures.getPixelAlpha(px,py,s.texture.key,s.frame.name)<16)continue;
+        if(!best||s.depth>best.r.sprite.depth)best={key,r};
+      }
+    }
+    const key=best?.key||tx+','+ty,[x,y]=key.split(',').map(Number);
+    const r=this.resources.get(key);
+    return {x,y,key,r,hitX:r?.body.x??x*32+16,hitY:r?.body.y??y*32+16};
+  }
   useTool(pointer){
-    const w=this.cameras.main.getWorldPoint(pointer.x,pointer.y),x=Math.floor(w.x/32),y=Math.floor(w.y/32),key=x+','+y;
-    if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,x*32+16,y*32+16)>80)return this.notice('Move closer.');
+    const w=this.cameras.main.getWorldPoint(pointer.x,pointer.y),{x,y,key,r,hitX,hitY}=this.targetAt(w);
+    if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)>80)return this.notice('Move closer.');
     if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+420;
-    const r=this.resources.get(key),p=this.plots.get(key),tool=this.selected;
+    const p=this.plots.get(key),tool=this.selected;if(tool>5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
     this.swingUntil=this.time.now+420;this.swingTool=tool;
-    const dx=x*32+16-this.player.x,dy=y*32+16-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
-    this.time.delayedCall(150,()=>this.toolEffect(x*32+16,y*32+16,tool));
+    const dx=hitX-this.player.x,dy=hitY-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+    this.time.delayedCall(150,()=>this.toolEffect(hitX,hitY,tool));
     const cost=[4,4,2,1,0,0][tool];if(this.energy<cost)return this.notice('Too tired. Return home to rest.');
     if(r){
       if((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
       this.energy-=cost;this.saveFarm();this.refreshFarmUI();r.hp--;this.damage.set(key,r.hp);
-      if(r.hp>0){this.notice(r.kind==='tree'?'Chop! '+r.hp+' hits left':'Crack! '+r.hp+' hits left');return;}
+      if(r.hp>0){this.tweens.add({targets:r.sprite,angle:3,duration:65,yoyo:true,repeat:1,onComplete:()=>{if(r.sprite.scene)r.sprite.setAngle(0);}});this.notice(r.kind==='tree'?'Chop! '+r.hp+' hits left':'Crack! '+r.hp+' hits left');return;}
       this.removed.add(key);this.damage.delete(key);this.resources.delete(key);this.solidGroup.remove(r.body,false,false);r.body.destroy();r.sprite.destroy();
       const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5:3;this.bag[item]+=amount;this.notice('+'+amount+' '+item);
     }else if(this.terrain(x,y)!=='farm'){return this.notice('Choose a farm tile.');}
@@ -362,12 +378,12 @@ class WorldScene extends Phaser.Scene {
     const frame=moving&&!active?Math.floor(now/(this.keys.SHIFT.isDown?65:95))%6:0;
     const dir=['left','right'].includes(this.facing)?'side':this.facing;
     const mining=active&&this.swingTool===1;
-    const mode=mining?'minning':moving?(this.keys.SHIFT.isDown?'run':'walk'):'idle';
+    const mode=mining?'minning':active?'idle':moving?(this.keys.SHIFT.isDown?'run':'walk'):'idle';
     const idx=mining?Math.min(6,Math.floor((420-(this.swingUntil-now))/60)):Math.floor(now/(moving?90:180))%6;
     this.playerArt.setTexture(mode+'-'+dir,idx).setFlipX(this.facing==='left');
     const side=this.facing==='left'?-1:1;
     this.heldArt.setVisible(!mining&&(active||this.selected<5));this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));this.heldArt.setScale((active?this.swingTool:this.selected)<5?2:1);
-    this.heldArt.setPosition(side*13,8+(moving?Math.round(Math.sin(now/90)*2):0));
+    const phase=active?Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1):0;const swing=active?Math.sin(phase*Math.PI):0;const fx=this.facing==='left'?-1:this.facing==='right'?1:0,fy=this.facing==='up'?-1:this.facing==='down'?1:0;this.heldArt.setPosition((fx||side)* (12+10*swing),10+fy*8*swing+(moving&&!active?Math.round(Math.sin(now/90)*2):0));
     this.heldArt.setFlipX(side<0);
     const t=active?1-(this.swingUntil-now)/420:0;
     const tool=active?this.swingTool:this.selected;
@@ -383,12 +399,12 @@ class WorldScene extends Phaser.Scene {
 
   updateTileCursor() {
     const p=this.cameras.main.getWorldPoint(this.input.activePointer.x,this.input.activePointer.y);
-    const x=Math.floor(p.x/TILE), y=Math.floor(p.y/TILE);
+    const {x,y,r,hitX,hitY}=this.targetAt(p);
     this.tileCursor.clear();
     if(x<0||y<0||x>=192||y>=112) return;
-    const near=Phaser.Math.Distance.Between(this.player.x,this.player.y+18,x*TILE+16,y*TILE+16)<=TILE*2.5;
+    const near=Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)<=TILE*2.5;
     this.tileCursor.lineStyle(2,near?0xe8d6a0:0xffffff,near?0.9:0.25);
-    this.tileCursor.strokeRect(x*TILE+1,y*TILE+1,TILE-2,TILE-2);
+    if(r){const b=r.sprite.getBounds();this.tileCursor.strokeRoundedRect(b.x,b.y,b.width,b.height,5);}else this.tileCursor.strokeRect(x*TILE+1,y*TILE+1,TILE-2,TILE-2);
   }
 
   update() {
@@ -401,7 +417,7 @@ class WorldScene extends Phaser.Scene {
     if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += speed;
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
     if(this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'){vx=0;vy=0;}
-    body.setVelocity(vx, vy);
+    if(this.time.now<(this.swingUntil||0)){vx=0;vy=0;}body.setVelocity(vx, vy);
     this.animatePlayer(vx,vy);
     this.player.setDepth(this.player.y+22);
     this.streamChunks();
