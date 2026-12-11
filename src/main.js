@@ -1,0 +1,249 @@
+import Phaser from 'phaser';
+import './style.css';
+
+const TILE = 32;
+const WORLD_W = 56 * TILE;
+const WORLD_H = 42 * TILE;
+
+class WorldScene extends Phaser.Scene {
+  constructor() {
+    super('World');
+  }
+
+  create() {
+    this.drawWorld();
+
+    this.player = this.add.container(690, 700);
+    this.drawPlayer(this.player);
+    this.physics.add.existing(this.player);
+    this.player.body.setSize(18, 15).setOffset(-9, 12);
+    this.player.body.setCollideWorldBounds(true);
+    this.player.body.setMaxVelocity(170, 170);
+    this.player.body.setDrag(1100, 1100);
+
+    this.physics.add.collider(this.player, this.solidGroup);
+
+    this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+    this.cameras.main.setZoom(1.15);
+
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');
+    this.addWorldLabels();
+  }
+
+  drawWorld() {
+    const g = this.add.graphics();
+    g.fillStyle(0x526d48, 1);
+    g.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Subtle hand-placed grass variation.
+    for (let y = 0; y < WORLD_H; y += TILE) {
+      for (let x = 0; x < WORLD_W; x += TILE) {
+        const n = (Math.floor(x / TILE) * 17 + Math.floor(y / TILE) * 31) % 11;
+        if (n < 3) {
+          g.fillStyle(n === 0 ? 0x607a50 : 0x59744b, 0.45);
+          g.fillRect(x + 4 + n, y + 8, 3, 3);
+          g.fillRect(x + 21, y + 23 - n, 2, 2);
+        }
+      }
+    }
+
+    // Forest border.
+    for (let x = 0; x < WORLD_W; x += TILE * 2) {
+      this.drawTree(x + 18, 48);
+      this.drawTree(x + 18, WORLD_H - 60);
+    }
+    for (let y = 100; y < WORLD_H - 80; y += TILE * 2) {
+      this.drawTree(38, y);
+      this.drawTree(WORLD_W - 48, y + 20);
+    }
+
+    // Main dirt road from the farm into town.
+    g.fillStyle(0x9b8057, 1);
+    g.fillRect(0, 520, WORLD_W, 112);
+    g.fillRect(780, 250, 112, 850);
+    g.fillStyle(0xb19569, 0.5);
+    for (let x = 20; x < WORLD_W; x += 90) g.fillRect(x, 570, 34, 3);
+    for (let y = 280; y < 1080; y += 90) g.fillRect(833, y, 3, 30);
+
+    // Farmyard and crop beds.
+    g.fillStyle(0x876e4c, 1);
+    g.fillRect(420, 650, 300, 250);
+    g.fillStyle(0x604b35, 1);
+    for (let row = 0; row < 3; row++) {
+      g.fillRoundedRect(455, 690 + row * 62, 220, 42, 5);
+      g.fillStyle(0x725638, 1);
+    }
+    g.fillStyle(0x78904f, 1);
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 6; col++) {
+        g.fillCircle(470 + col * 36, 711 + row * 62, 3);
+      }
+    }
+
+    // Small pond.
+    g.fillStyle(0x344d3e, 1);
+    g.fillEllipse(1160, 820, 270, 190);
+    g.fillStyle(0x527f83, 1);
+    g.fillEllipse(1160, 812, 248, 166);
+    g.fillStyle(0x82a6a0, 0.4);
+    g.fillEllipse(1125, 780, 110, 28);
+    g.fillStyle(0x6c8b62, 1);
+    for (let i = 0; i < 8; i++) {
+      const x = 1040 + i * 34;
+      g.fillEllipse(x, 735 + (i % 3) * 12, 18, 7);
+    }
+
+    this.solidGroup = this.physics.add.staticGroup();
+    this.addBuilding(565, 480, 180, 130, 0x78634b, 0x493b32, 'YOUR HOUSE');
+    this.addBuilding(1050, 420, 190, 140, 0x8b7657, 0x51463b, 'OLD GENERAL STORE');
+    this.addBuilding(1320, 560, 170, 130, 0x786b59, 0x493f39, 'COMMUNITY HALL');
+    this.addBuilding(1040, 1010, 180, 125, 0x74604b, 0x493c33, 'OLD WORKSHOP');
+
+    // Fence around the growing area.
+    for (let x = 410; x <= 730; x += 32) {
+      this.addFence(x, 640);
+      this.addFence(x, 920);
+    }
+    for (let y = 672; y < 920; y += 32) {
+      this.addFence(410, y);
+      this.addFence(730, y);
+    }
+
+    // Scattered trees and rocks.
+    [[300,420],[350,790],[270,900],[950,300],[1450,350],[1510,850],[900,1150],[500,1100],[1370,1050],[250,300],[1550,650]].forEach(([x,y]) => this.drawTree(x,y));
+    [[960,760],[990,790],[310,650],[1490,950]].forEach(([x,y]) => this.addRock(x,y));
+
+    // A broken bridge hint near the pond.
+    g.lineStyle(7, 0x594936, 1);
+    g.lineBetween(1250, 840, 1370, 840);
+    g.lineStyle(3, 0xb59669, 1);
+    g.lineBetween(1250, 829, 1370, 829);
+    g.lineBetween(1250, 851, 1370, 851);
+  }
+
+  addBuilding(x, y, w, h, wall, roof, label) {
+    const g = this.add.graphics();
+    g.fillStyle(0x26352a, 0.35);
+    g.fillRoundedRect(x - w/2 + 8, y - h/2 + 12, w, h, 5);
+    g.fillStyle(wall, 1);
+    g.fillRect(x - w/2, y - h/2 + 30, w, h - 30);
+    g.fillStyle(roof, 1);
+    g.fillPoints([
+      {x:x-w/2-12,y:y-h/2+38},{x:x,y:y-h/2-18},{x:x+w/2+12,y:y-h/2+38}
+    ], true);
+    g.fillStyle(0x49372d, 1);
+    g.fillRect(x - 15, y + h/2 - 48, 30, 48);
+    g.fillStyle(0x9caa8a, 1);
+    g.fillRect(x - w/2 + 22, y - 18, 24, 25);
+    g.fillRect(x + w/2 - 46, y - 18, 24, 25);
+    g.lineStyle(2, 0x4a4034, 1);
+    g.strokeRect(x - w/2 + 22, y - 18, 24, 25);
+    g.strokeRect(x + w/2 - 46, y - 18, 24, 25);
+    this.solidGroup.add(this.add.zone(x, y + 5, w - 12, h - 28));
+    this.physics.world.enable(this.solidGroup.getLast(true));
+    this.solidGroup.getLast(true).body.setSize(w - 12, h - 28).setOffset(-(w - 12)/2, -(h - 28)/2);
+    this.solidGroup.getLast(true).body.updateFromGameObject();
+    this.add.text(x, y - h/2 - 38, label, {
+      fontFamily: 'DM Mono, monospace', fontSize: '10px', color: '#f0e6c9',
+      backgroundColor: '#26372ddd', padding: {x:7,y:5}, letterSpacing: 1
+    }).setOrigin(0.5);
+  }
+
+  addFence(x, y) {
+    const g = this.add.graphics();
+    g.fillStyle(0x6e5438, 1);
+    g.fillRect(x - 3, y - 12, 6, 26);
+    g.fillRect(x - 14, y - 7, 28, 5);
+    g.fillRect(x - 14, y + 3, 28, 5);
+    const block = this.add.zone(x, y, 18, 20);
+    this.physics.add.existing(block, true);
+    this.solidGroup.add(block);
+  }
+
+  drawTree(x, y) {
+    const g = this.add.graphics();
+    g.fillStyle(0x293b2b, 1);
+    g.fillEllipse(x + 4, y + 18, 48, 20);
+    g.fillStyle(0x594332, 1);
+    g.fillRect(x - 5, y - 1, 10, 30);
+    g.fillStyle(0x304d36, 1);
+    g.fillCircle(x, y - 12, 24);
+    g.fillStyle(0x3c6040, 1);
+    g.fillCircle(x - 13, y - 20, 15);
+    g.fillCircle(x + 13, y - 19, 16);
+    g.fillStyle(0x58754a, 1);
+    g.fillCircle(x - 4, y - 29, 9);
+    const trunk = this.add.zone(x, y + 9, 18, 18);
+    this.physics.add.existing(trunk, true);
+    this.solidGroup.add(trunk);
+  }
+
+  addRock(x, y) {
+    const g = this.add.graphics();
+    g.fillStyle(0x3d4c42, 1);
+    g.fillPoints([{x:x-14,y:y+9},{x:x-10,y:y-5},{x:x+1,y:y-12},{x:x+14,y:y-4},{x:x+17,y:y+9}], true);
+    g.fillStyle(0x788477, 1);
+    g.fillPoints([{x:x-8,y:y-4},{x:x+1,y:y-10},{x:x+7,y:y-3}], true);
+    const rock = this.add.zone(x, y, 28, 20);
+    this.physics.add.existing(rock, true);
+    this.solidGroup.add(rock);
+  }
+
+  drawPlayer(container) {
+    const g = this.add.graphics();
+    g.fillStyle(0x26352a, 0.35);
+    g.fillEllipse(0, 22, 25, 9);
+    g.fillStyle(0x59402f, 1);
+    g.fillRect(-8, 9, 6, 13);
+    g.fillRect(2, 9, 6, 13);
+    g.fillStyle(0x9b6848, 1);
+    g.fillRect(-10, -10, 20, 22);
+    g.fillStyle(0x3d604d, 1);
+    g.fillRect(-12, 1, 24, 13);
+    g.fillRect(-15, 2, 5, 10);
+    g.fillRect(10, 2, 5, 10);
+    g.fillStyle(0xd7b78b, 1);
+    g.fillRect(-8, -19, 16, 13);
+    g.fillStyle(0x4a382d, 1);
+    g.fillRect(-9, -23, 18, 7);
+    g.fillRect(-7, -27, 14, 5);
+    g.fillStyle(0x302a24, 1);
+    g.fillRect(-4, -14, 2, 2);
+    g.fillRect(4, -14, 2, 2);
+    container.add(g);
+  }
+
+  addWorldLabels() {
+    this.add.text(570, 960, 'YOUR FARM', {fontFamily:'DM Mono',fontSize:'12px',color:'#f0dfb4',letterSpacing:2}).setOrigin(0.5);
+    this.add.text(1090, 250, 'HEARTHWOOD', {fontFamily:'DM Mono',fontSize:'18px',color:'#f0e6c9',letterSpacing:4}).setOrigin(0.5);
+    this.add.text(1090, 275, 'A TOWN WAITING TO BLOOM', {fontFamily:'DM Mono',fontSize:'9px',color:'#c5c5a0',letterSpacing:2}).setOrigin(0.5);
+  }
+
+  update() {
+    const body = this.player.body;
+    const speed = this.keys.SHIFT.isDown ? 155 : 105;
+    let vx = 0, vy = 0;
+    if (this.keys.A.isDown || this.keys.LEFT.isDown) vx -= speed;
+    if (this.keys.D.isDown || this.keys.RIGHT.isDown) vx += speed;
+    if (this.keys.W.isDown || this.keys.UP.isDown) vy -= speed;
+    if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += speed;
+    if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
+    body.setVelocity(vx, vy);
+  }
+}
+
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: 960,
+  height: 540,
+  backgroundColor: '#526d48',
+  pixelArt: true,
+  antialias: false,
+  physics: { default: 'arcade', arcade: { debug: false } },
+  scene: [WorldScene],
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }
+};
+
+new Phaser.Game(config);
