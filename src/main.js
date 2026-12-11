@@ -31,7 +31,7 @@ class WorldScene extends Phaser.Scene {
     this.makeCharacterAssets();
     this.makeCharacterAnimations();
     this.doorTargets=[];
-    this.drawWorld();
+    this.drawWorld();this.restoreShop();if(this.story.shed)this.buildShed();
 
     this.player = this.add.container(52*TILE, 35*TILE);
     this.drawPlayer(this.player);
@@ -62,7 +62,7 @@ class WorldScene extends Phaser.Scene {
 
     this.streamChunks();
     this.createMinimap();
-    this.createFarmUI();
+    this.createFarmUI();this.initJournal();
     this.createHome();
     this.createShippingBox();
     this.createEarningsReport();
@@ -206,7 +206,35 @@ class WorldScene extends Phaser.Scene {
     rect(-230,20,20,280,0x79513a);rect(230,20,20,280,0x79513a);
     rect(-70,-127,54,36,0x69472e);rect(-70,-127,44,26,0x91bac2);rect(-70,-127,3,26,0xe6d5ad);rect(-70,-127,44,3,0xe6d5ad);
     block(0,-117,480,42);block(-230,20,20,280);block(230,20,20,280);
-    if(room==='YOUR HOUSE'){
+    if(room==='YOUR HOUSE'&&this.story.wing){
+      const door=rect(137,-86,60,26,0x483424,10005).setInteractive({useHandCursor:true});
+      label(137,-112,'Studio');
+      door.on('pointerdown',()=>{this.leaveHome();this.enterHome('STUDIO');});
+    }
+    if(room==='MINE LIFT'){
+      rect(0,5,438,254,0x35313c,10001);
+      label(0,-91,'Floor '+(this.story.depth+1)+' · Pick a tunnel');
+      const routes=this.routes();
+      for(let i=0;i<routes.length;i++){
+        const [name,cost,loot]=routes[i],x=(i-(routes.length-1)/2)*134;
+        rect(x,-27,108,88,0x69524a,10002);rect(x,-22,86,78,0x181628,10003);
+        for(let j=0;j<7;j++)rect(x-39+13*j,-59+Math.abs(j-3)*4,11,15,[0x87bacc,0xe69051,0xba87fa][i],10004);
+        label(x,-20,name+' · '+cost+' E');
+        label(x,6,Object.entries(loot).map(([k,n])=>n+' '+k).join(' '));
+        const arch=rect(x,-20,105,95,0xffffff,10005).setAlpha(.001).setInteractive({useHandCursor:true});
+        arch.on('pointerdown',()=>{
+          if(this.currentRoom!=='MINE LIFT'||!this.insideHome)return;
+          if(Math.hypot(this.player.x+1000-x,this.player.y+1020)>105)return this.notice('Walk closer to the tunnel.');
+          if(this.energy<cost)return this.notice('Rest at home first.');
+          this.dig(cost,loot);this.leaveHome();this.enterHome('MINE LIFT');
+        });
+      }
+      for(let i=0;i<24;i++)rect(-193+(i*97)%390,40+(i*41)%68,8,4,0x514956,10002);
+    }else if(room==='STUDIO'){
+      label(0,-73,'Studio · Rest once per day');
+      const seat=rect(0,-10,84,46,0x54847b,10002).setInteractive({useHandCursor:true});
+      seat.on('pointerdown',()=>{if(this.story.rest===this.day)return;this.story.rest=this.day;this.energy=Math.min(100,this.energy+30);this.saveFarm();this.refreshFarmUI();this.notice('Studio rest +30 energy');});
+    }else if(room==='YOUR HOUSE'){
     rect(-145,-55,74,104,0x69452e,10002);rect(-145,-55,62,90,0xf1dfba,10002);
     rect(-145,-87,50,22,0xfff2d5,10002);
     const blanket=rect(-145,-34,62,53,0x537b70,10003);rect(-145,-57,62,5,0x9ab39a,10003);
@@ -247,21 +275,34 @@ class WorldScene extends Phaser.Scene {
       'OLD GENERAL STORE':['Mara',0xe6b18c,['Welcome to Hearthwood. The shelves are nearly empty these days.','If the town grows again, perhaps I can reopen the shop.']],
       'COMMUNITY HALL':['Elias',0xaabed2,['This hall used to be full of people.','Those empty lots could become homes and businesses again.']],
       'OLD WORKSHOP':['Rowan',0xc89a68,['Most of my tools are rusted, but the old workshop still stands.','Keep gathering wood and stone. We will need them to rebuild.']],
+      'CARPENTRY':['Jun',0xe8c086,['The loft is home now.','Try the mine lift.']],
       'VACANT COTTAGE':[null,0,[]],
       'OLD INN':['Ada',0xd7a0ad,['We have not had a guest in months.','A lively town would bring travelers back to the inn.']],
       'FISHING SHACK':['Finn',0x8db9b0,['The lake is quiet today.','There is still plenty of life beneath the water.']]
     };
+    const visiting=room==='OLD INN'&&this.dayMinute>=1080&&this.dayMinute<1260;
+    const guest=visiting?['OLD GENERAL STORE','OLD WORKSHOP','FISHING SHACK','COMMUNITY HALL'][this.day%4]:null;
     const [name,tint,lines]=rooms[room]||[null,0,[]];
     const furniture=(x,y,w,h,c)=>{rect(x,y,w,h,0x503c2d,10002);rect(x,y-4,w-6,h-8,c,10003);block(x,y,w,h);};
     const shelf=(x,y)=>{furniture(x,y,100,38,0x8b6948);for(let i=0;i<4;i++)rect(x-35+i*23,y-5,12,17,[0x92705a,0x6d8060,0xbba17a][i%3],10004);};
     if(room==='OLD GENERAL STORE'){shelf(-145,-78);shelf(140,-78);furniture(0,-38,170,35,0x9c754e);}
     else if(room==='COMMUNITY HALL'){furniture(0,-75,190,40,0x82634a);for(const x of [-145,145])for(const y of [-15,45])furniture(x,y,65,24,0x96734d);}
-    else if(room==='OLD WORKSHOP'){furniture(-140,-65,125,48,0x8d7358);furniture(140,-65,100,48,0x77736a);rect(-140,-70,28,12,0x555b5a,10004);}
+    else if(room==='OLD WORKSHOP'||room==='CARPENTRY'){furniture(-140,-65,125,48,0x8d7358);furniture(140,-65,100,48,0x77736a);rect(-140,-70,28,12,0x555b5a,10004);}
     else if(room==='OLD INN'){for(const x of [-150,150]){furniture(x,-55,65,92,0x8e8070);rect(x,-83,45,18,0xc4bba6,10004);}furniture(0,-75,100,35,0x92734f);}
     else if(room==='FISHING SHACK'){shelf(-140,-70);furniture(140,-65,65,60,0x8d7755);for(let i=0;i<3;i++)rect(110+i*20,-90,3,35,0x574b38,10004);}
     else {furniture(-145,-60,70,90,0x9b8c77);shelf(140,-75);}
     for(let i=0;i<8;i++)rect(-200+(i*71)%400,45+(i*29)%65,12,3,0x806346,10001);
-    if(name){
+    if(guest){
+      const [visitor,hue,words]=rooms[guest];
+      const actor=this.add.sprite(-915,-975,'character-base','idle-base-down-0').setOrigin(.5,.84).setScale(1.25).setTint(hue).setDepth(10005).setInteractive({useHandCursor:true});
+      this.homeObjects.push(actor);label(85,-25,visitor);
+      actor.on('pointerdown',()=>this.talkToNPC(visitor,words));
+    }
+    if(room==='SHED')label(0,-80,'Journal › Craft › Storage');
+    if(room==='COMMUNITY HALL')label(0,-95,'Mayor’s office');
+    const [open,close]=name==='Ada'?[12,23]:name==='Finn'?[5,16]:[6,18];
+    if(name&&(this.dayMinute<open*60||this.dayMinute>=close*60))label(0,-40,name+' returns at '+open+':00');
+    else if(name){
       const npc=this.add.sprite(-1000,-1000,'character-base','idle-base-down-0').setOrigin(.5,.84).setScale(1.25).setTint(tint).setDepth(10005).setInteractive({useHandCursor:true});
       this.homeObjects.push(npc);block(0,-3,18,15);
       const hint=label(0,-38,name+' · Talk').setVisible(false);
@@ -271,11 +312,8 @@ class WorldScene extends Phaser.Scene {
     }
   }
   talkToNPC(name,lines){
-    if(!this.dialogPanel){
-      const p=document.createElement('div');p.style.cssText='display:none;position:absolute;bottom:18%;left:50%;transform:translateX(-50%);width:min(480px,85%);z-index:25;background:#c8b99d;color:#382e24;border:4px solid #554735;padding:12px;font-size:12px;';
-      document.getElementById('game').append(p);this.dialogPanel=p;this.events.once('shutdown',()=>p.remove());
-    }
-    let i=0;const render=()=>{const p=this.dialogPanel;p.replaceChildren();const title=document.createElement('strong');title.textContent=name;const line=document.createElement('p');line.textContent=lines[i];const next=document.createElement('button');next.textContent=i===lines.length-1?'Close':'Continue';next.onclick=()=>{if(++i>=lines.length)p.style.display='none';else render();};p.append(title,line,next);p.style.display='block';};render();
+    if(name==='Jun'){this.story.met=true;this.saveFarm();}
+    this.journal('Talk','',[name,lines]);
   }
   leaveHome(){
     if(!this.insideHome||this.sleeping)return;
@@ -427,7 +465,7 @@ class WorldScene extends Phaser.Scene {
           const z=this.add.zone((first+x)*16,y*32+16,(x-first)*32,32);this.solidGroup.add(z);z.body.updateFromGameObject();
         }
       }
-      groundTex.refresh();this.chunks.set(id,this.children.list.slice(firstChild));
+      groundTex.refresh();this.chunks.set(id,Object.assign(this.children.list.slice(firstChild),{ground}));
     }
     for(const [id,objects] of this.chunks) if(!needed.has(id)){
       for(const o of objects){if(!o.scene)continue;if(o.resourceKey)this.resources.delete(o.resourceKey);if(o.plotKey)this.plotViews.delete(o.plotKey);if(o.body)this.solidGroup.remove(o,false,false);o.destroy();}
@@ -437,9 +475,10 @@ class WorldScene extends Phaser.Scene {
 
   addBuilding(x, y, w, h, wall, roof, label) {
     const building=this.add.image(x,y+h/2,label==='YOUR HOUSE'?'house-1':'house-2').setOrigin(.5,1).setDisplaySize(w,h+30).setDepth(y+h/2);
-    if(label!=='YOUR HOUSE'&&label!=='FISHING SHACK'){
+    if(label!=='SHED'&&label!=='YOUR HOUSE'&&label!=='FISHING SHACK'){
       building.setTint(0xb4aa91);
       const decay=this.add.graphics().setDepth(y+h/2+1);
+      if(label==='VACANT COTTAGE'){this.cottage=building;this.boards=decay;}
       decay.fillStyle(0x493a2c,.9).fillRect(x-15,y+h/2-40,30,6).fillRect(x-15,y+h/2-28,30,5);
       decay.fillStyle(0x89734c).fillRect(x-17,y+h/2-41,34,3).fillRect(x-17,y+h/2-29,34,3);
       for(const dx of [-w*.39,w*.38]){this.add.image(x+dx,y+h/2-5,'nature-fern').setOrigin(.5,1).setDepth(y+h/2+2);this.add.image(x+dx*.8,y+h/2+5,'nature-pebbles').setDepth(y+h/2+3);}
@@ -514,14 +553,269 @@ class WorldScene extends Phaser.Scene {
   }
 
 
+  season(){return Math.floor((this.day-1)/28)%4;}
+  weather(d=this.day){
+    const n=(d*17+Math.floor(d/4)*7)%23;
+    return n<6?(Math.floor((d-1)/28)%4===3?'Snow':'Rain'):n<12?'Wind':'Clear';
+  }
+  gain(skill){
+    const xp=this.story.xp;
+    xp[skill]=(xp[skill]||0)+1;
+    if(xp[skill]%5===0)this.floatReward(this.player.x,this.player.y,skill+' Lv '+this.level(skill));
+  }
+  level(skill){return 1+Math.floor((this.story.xp[skill]||0)/5);}
+  initJournal(){
+    const host=document.getElementById('game'),button=document.createElement('button'),d=document.createElement('dialog');
+    this.book=d;
+    button.textContent='Journal · J';
+    button.style.cssText='position:absolute;left:12px;top:48%;z-index:12;background:#354a38;color:#fff1c9;border:2px solid #d3ab70;padding:8px;cursor:pointer';
+    d.style.cssText='width:min(490px,82vw);max-height:74vh;background:#fff0cd;color:#402c22;border:5px solid #815635;border-radius:10px;font:15px/1.5 system-ui;padding:18px';
+    host.append(button,d);
+    button.onclick=()=>this.journal();
+    this.input.keyboard.on('keydown-J',e=>{if(!e.repeat)this.journal();});
+    d.onclose=()=>{this.fishing=null;this.input.keyboard.enabled=true;this.input.enabled=true;};
+    this.events.once('shutdown',()=>{d.remove();button.remove();this.ambience?.close();});
+    this.decor=new Map();
+    for(const [id,type] of Object.entries(this.story.tiles))this.paintDecor(id,type);
+    this.wind=this.add.graphics().setDepth(9500).setScrollFactor(0);
+  }
+  paintDecor(id,type){
+    this.decor.get(id)?.destroy();this.decor.delete(id);
+    if(!type)return;
+    const [x,y]=id.split(',').map(Number);
+    const g=this.add.graphics().setPosition(32*x,32*y).setDepth(type==='Torch'?32*y+28:-60);
+    this.decor.set(id,g);
+    if(type==='Torch'){
+      g.fillStyle(0x453023).fillRect(14,7,5,21);
+      g.fillStyle(0xff9130).fillCircle(16,5,7);g.fillStyle(0xffef91).fillCircle(16,4,4);
+    }else for(let i=0;i<4;i++){
+      const a=(i%2)*16,b=Math.floor(i/2)*16;
+      g.fillStyle(0x554d45).fillRoundedRect(a,b,16,16,3);
+      g.fillStyle(type==='Slate'?0x899094:0xbe945f).fillRoundedRect(a+1,b,14,13,3);
+    }
+  }
+  routes(){
+    const cost=Math.max(2,6-this.level('Mining'));
+    const list=[['Creek',cost,{stone:3,copper:1}],['Vein',cost+3,{copper:3,stone:1}]];
+    if((this.story.depth+1)%3===0)list.push(['Geode',cost+2,{crystal:2}]);
+    return list;
+  }
+  dig(cost,loot){
+    this.energy-=cost;
+    for(const [key,n] of Object.entries(loot))this.bag[key]+=n;
+    this.story.depth++;this.gain('Mining');this.saveFarm();this.refreshFarmUI();
+  }
+  journal(page='Story',note='',person=null){
+    const d=this.book,s=this.story,b=this.bag,room=this.insideHome?this.currentRoom:'';
+    if(this.pendingReport||this.sleeping||this.inventoryPanel.style.display==='block')return;
+    if(!d.open){d.showModal();this.input.keyboard.enabled=false;this.input.enabled=false;}
+    d.replaceChildren();d.scrollTop=0;
+    const line=(str,tag='p')=>{const el=document.createElement(tag);el.textContent=str;d.append(el);return el;};
+    const btn=(str,fn,disabled=false)=>{
+      const el=line(str,'button');el.disabled=disabled;
+      el.style.cssText='font:inherit;margin:3px;padding:5px 9px;border:1px solid #9b7147;border-radius:5px;cursor:pointer;background:'+(disabled?'#e7d7b7;color:#715e49':'#355541;color:#fff1cb');
+      el.onclick=()=>{if(el.isConnected)fn();};return el;
+    };
+    const finish=(msg,tab=page)=>{this.saveFarm();this.refreshFarmUI();this.journal(tab,msg,person);};
+    const recipe=(title,cost,act)=>{
+      const entries=Object.entries(cost);
+      btn(title+' · '+entries.map(([k,n])=>n+' '+k).join(' + '),()=>{
+        if(entries.some(([k,n])=>(b[k]||0)<n))return;
+        for(const [k,n] of entries)b[k]-=n;
+        act();this.gain('Crafting');finish(title+' complete.');
+      },entries.some(([k,n])=>(b[k]||0)<n));
+    };
+    const season=['Spring','Summer','Autumn','Winter'][this.season()];
+    btn('Close ×',()=>d.close()).style.float='right';
+    line(season+' '+((this.day-1)%28+1)+' · '+this.weather()+' · '+this.money+' G','strong');
+    line(['wood','stone','copper','crystal','torch','fish'].map(k=>(b[k]||0)+' '+k).join(' · ')+' · '+this.energy+' energy');
+    for(const tab of ['Story','Craft','Mines','Fish','Market','Calendar','People'])btn(tab,()=>this.journal(tab),page===tab);
+    if(note)line(note,'h3');
+    if(page==='Story'){
+      line('The lantern road','h2');
+      line(!s.style?'Elias left a letter. “The flood took the mill. If we mend the empty cottage, my sister Jun will bring her tools home.” Chop two trees and break two rocks. Pick a finish below.':
+        !s.met?'Find Jun at the restored cottage in southwest town (132, 96), south of the old store. Speak to her before 18:00.':
+        !s.beacon?'Jun found the old ferry bell. Craft a torch, reach mine floor 3 and bring 1 crystal and 1 torch to Elias in the Community Hall, the mayor’s office (155, 78).':
+        !s.shed?'The ferry lantern shines again. Build a shed from Craft while standing on clear farmland.':'Hearthwood has a working ferry light and a new carpenter. Try extending your home.');
+      if(!s.style)for(const style of ['Honey oak','Blue slate','Rosewood'])recipe('Restore carpentry · '+style,{wood:10,stone:6},()=>{s.style=style;this.restoreShop();});
+      if(room==='COMMUNITY HALL'&&s.met&&!s.beacon)recipe('Light the beacon • earn 80 G',{crystal:1,torch:1},()=>{s.beacon=true;this.money+=80;});
+      for(const k of ['Farming','Forestry','Mining','Fishing','Crafting','Friendship'])line(k+'   Lv '+this.level(k)+' · '+((s.xp[k]||0)%5)+'/5','div');
+      line('Every five actions earns a level. Mining and fishing reduce energy costs. Farming and forestry increase yields.');
+      btn(this.ambience?'Mute ambience':'Enable breeze sounds',()=>{this.toggleBreeze();this.journal();});
+    }
+    if(page==='Craft'){
+      recipe('Make 3 torches',{wood:2,stone:1},()=>b.torch+=3);
+      if(!s.rod)recipe('Willow rod',{wood:3},()=>s.rod=true);
+      const x=Math.floor(this.player.x/32),y=Math.floor((this.player.y+18)/32),id=x+','+y;
+      line('Stand on bare farm soil to lay a path or place a torch. Your feet mark the tile.');
+      if(s.tiles[id])btn('Lift decoration',()=>{b[{Torch:'torch',Slate:'stone',Oak:'wood'}[s.tiles[id]]]++;delete s.tiles[id];this.paintDecor(id);finish('Returned materials.');});
+      else if(this.terrain(x,y)==='farm'&&!this.plots.has(id)&&!this.resources.has(id)){
+        for(const [type,key] of Object.entries({Torch:'torch',Slate:'stone',Oak:'wood'}))recipe('Place '+type,{[key]:1},()=>{s.tiles[id]=type;this.paintDecor(id,type);});
+      }
+      if(!s.met)line('Meet Jun to unlock construction.');
+      else{
+        if(!s.shed&&!this.insideHome){
+          let clear=true;
+          for(let i=x-2;i<=x+2;i++)for(let j=y-4;j<=y;j++){
+            const key=i+','+j;
+            if(this.terrain(i,j)!=='farm'||this.resources.has(key)||this.plots.has(key)||s.tiles[key]||Math.hypot(i-48,j-30)<6||Math.hypot(i-52,j-35)<3)clear=false;
+          }
+          if(clear)recipe('Build shed north of you',{wood:15,stone:6,copper:2},()=>{s.shed=[x,y];this.buildShed();});
+          else line('Shed needs five clear tiles across and four north, away from home and spawn.');
+        }
+        if(!s.wing)recipe('House expansion I · north studio',{wood:20,stone:12,copper:4},()=>s.wing=true);
+      }
+      if(room==='SHED')for(const key of ['wood','stone','copper','crystal']){
+        line(key+' in storage · '+(s.storage[key]||0),'div');
+        btn('Store all',()=>{s.storage[key]=(s.storage[key]||0)+b[key];b[key]=0;finish('Stored.');},!b[key]);
+        btn('Withdraw',()=>{b[key]+=s.storage[key];s.storage[key]=0;finish('Collected.');},!s.storage[key]);
+      }
+    }
+    if(page==='Mines'){
+      const floor=s.depth+1,cost=Math.max(2,6-this.level('Mining'));
+      line(['Fern Hollow','Copper Run','Glass Grotto'][Math.floor(s.depth/4)%3]+' · Floor '+floor,'h2');
+      line('The mine lift saves every floor. Pick a tunnel to break through. Keep every find, even when you leave. Crystal seams open every third floor.');
+      if(!this.insideHome)btn('Ride lift • explore on foot',()=>{d.close();this.enterHome('MINE LIFT');});
+      if(room==='MINE LIFT'){line('Close the journal and approach a tunnel. Click it to descend. F returns you to the surface.');return;}
+      const map=line('','div');map.style.cssText='display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(#171924,#463545);height:110px;border-radius:12px';
+      const route=(name,energy,loot)=>{
+        const str=Object.entries(loot).map(([k,n])=>n+' '+k).join(', ');
+        const door=btn(name+' · '+energy+' energy · '+str,()=>{
+          this.dig(energy,loot);finish('Lift saved • '+str);
+        },this.energy<energy);
+        door.style.cssText+=';border-radius:44px 44px 4px 4px;max-width:31%;font-size:12px;padding:12px 6px';map.append(door);
+      };
+      for(const option of this.routes())route(...option);
+      if(this.energy<cost)line('Sleep at home to restore energy.');
+    }
+    if(page==='Fish'){
+      line('Bank fishing','h2');
+      let near=false;
+      for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+        const x=Math.floor(this.player.x/32)+i,y=Math.floor(this.player.y/32)+j;
+        if(x>=0&&y>=0&&x<192&&y<112&&this.terrain(x,y)==='water')near=true;
+      }
+      if(!s.rod)line('Make a willow rod in Craft.');
+      else if(!near||this.insideHome)line('Stand within two tiles of water outdoors.');
+      else{
+        const cost=Math.max(1,4-this.level('Fishing'));
+        line('Reel in while the float crosses the green band. Misses cost no energy.');
+        const strip=line('','div');strip.style.cssText='height:18px;background:linear-gradient(90deg,#537f90 38%,#88c653 38% 62%,#537f90 62%);overflow:hidden';
+        const float=document.createElement('div');float.style.cssText='height:18px;width:6px;background:#fff0ae';strip.append(float);
+        const start=performance.now();
+        const at=()=>50+48*Math.sin((performance.now()-start)/490-1.57);
+        const tick=()=>{if(!d.open||!strip.isConnected)return;float.style.marginLeft=at()+'%';requestAnimationFrame(tick);};tick();
+        btn('Reel in · '+cost+' energy',()=>{
+          if(Math.abs(at()-50)>12)return finish('The fish slipped away.');
+          this.energy-=cost;b.fish+=this.weather()==='Rain'?2:1;this.gain('Fishing');finish('Catch landed! Sell it at Market.');
+        },this.energy<cost);
+      }
+    }
+    if(page==='Market'){
+      line('Mara’s seed delivery','h2');
+      line('Choose the variety planted by the seed slot. Carrots and turnips use their own packets. Water for three days. Sell extra produce here.');
+      for(const [key,price] of Object.entries({radish:3,carrot:6,turnip:8})){
+        const seed=key==='radish'?'seeds':key+'Seed';
+        btn('Buy '+key+' · '+price+' G',()=>{this.money-=price;b[seed]++;finish('Packet delivered.');},this.money<price);
+        btn(key+' × '+b[seed]+(s.seed===key?' ✓':' • select'),()=>{s.seed=key;finish('Selected '+key);},s.seed===key);line('','div');
+      }
+      for(const [key,price] of Object.entries({carrot:21,turnip:26,fish:16,crystal:30,copper:7})){
+        btn('Sell '+b[key]+' '+key+' · '+price*b[key]+' G',()=>{this.money+=price*b[key];b[key]=0;finish('Sold.');},!b[key]);
+      }
+    }
+    if(page==='Calendar'){
+      line(season+' · Year '+(1+Math.floor((this.day-1)/112)),'h2');
+      const grid=line('','div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-size:12px';
+      for(let i=1;i<=28;i++){
+        const day=this.day-(this.day-1)%28+i,cell=line(i+' '+this.weather(day),'div');
+        cell.style.cssText='word-spacing:60px;text-align:center;padding:6px 0;background:'+(day===this.day?'#eab563':'#ead9b4');grid.append(cell);
+      }
+      line('Rain waters crops and doubles catches. Snow insulates crops but they still need water.');
+    }
+    if(page==='People'){
+      for(const [who,place] of Object.entries({Mara:'Store',Jun:'Carpentry',Elias:'Mayor’s office · Community Hall',Ada:'Inn',Finn:'Fishing shack',Rowan:'Workshop'})){
+        if(who==='Jun'&&!s.style)continue;
+        line(who+' · '+place+' · '+(who==='Ada'?'12–23':who==='Finn'?'05–16':'06–18')+' h · '+(s.friends[who]||0)+' ♥','div');
+      }
+      line(['Mara','Rowan','Finn','Elias'][this.day%4]+' visits the inn 18–21 h. Re-enter when a new shift begins.');
+    }
+    if(person&&page==='Talk'){
+      const [name,lines]=person;
+      const memories={Mara:'I kept the last turnip seeds dry inside a teapot.',Jun:'Elias carved our initials on the bell frame. I thought the river took it.',Elias:'I rang the bell until the last family reached high ground.',Finn:'The river changed course. I still find fence posts in my nets.',Ada:'We slept twelve to a room that night. Nobody complained.',Rowan:'Jun taught me to follow the grain. I still keep her first plane.'};
+      line(name+' · '+(s.friends[name]||0)+' ♥','h2');
+      line(name==='Jun'?'I moved into the loft. My plans for your shed and studio are in Craft.':lines[0]);
+      const reply=(msg,gift=false)=>{
+        if(gift){b.radish--;s.gifts[name]=this.day;}
+        if(gift||s.talk[name]!==this.day){s.friends[name]=(s.friends[name]||0)+1;this.gain('Friendship');}
+        s.talk[name]=this.day;finish(msg);
+      };
+      btn('What happened here?',()=>reply(memories[name]));
+      btn('How can I help?',()=>reply(name==='Jun'?'Find a crystal on floor three. Elias needs a torch too.':name==='Elias'&&s.beacon?'The light is back. I saw a boat last night.':lines[1]));
+      btn('Give a radish',()=>reply('For me? I’ll save half for supper.',true),!b.radish||s.gifts[name]===this.day);
+      if(s.friends[name]>=3)btn('Share a quiet moment',()=>reply(name==='Finn'?'Come back in rain. Fish gather in pairs by the reeds.':'I used to think about leaving. Now I look forward to your visits.'));
+      if(name==='Elias')btn('Mayor’s office',()=>this.journal());
+      if(name==='Mara')btn('Browse seeds',()=>this.journal('Market'));
+      if(name==='Jun')btn('View plans',()=>this.journal('Craft'));
+    }
+  }
+  toggleBreeze(){
+    if(this.ambience){this.ambience.close();this.ambience=null;return;}
+    const ctx=this.ambience=new AudioContext(),buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+    const samples=buffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+    src.buffer=buffer;src.loop=true;filter.frequency.value=450;gain.gain.value=.09;
+    src.connect(filter).connect(gain).connect(ctx.destination);src.start();
+  }
+  buildShed(){
+    const [x,y]=this.story.shed;this.addBuilding(x*32+16,(y-2)*32,122,92,0,0,'SHED');
+  }
+  restoreShop(){
+    if(!this.story.style)return;
+    this.cottage.setTint({'Honey oak':0xffdea0,'Blue slate':0xa8cbef,Rosewood:0xffaf9a}[this.story.style]);
+    this.boards.setVisible(false);
+    this.doorTargets.find(t=>t.label==='VACANT COTTAGE').label='CARPENTRY';
+  }
+  atmosphere(){
+    if(this.time.now<(this.nextSky||0))return;
+    this.nextSky=this.time.now+50;
+    const g=this.wind,c=this.cameras.main,t=this.time.now/1000,w=this.weather();
+    g.clear();this.dayShade.style.backgroundImage='none';
+    if(this.insideHome)return;
+    const tint=[0xffffff,0xfff2ba,0xffbc85,0xcfe6ff][this.season()];
+    for(const objects of this.chunks.values())if(objects.ground)objects.ground.setTint(tint);
+    const lights=[];
+    for(const [id,obj] of this.decor){
+      if(this.story.tiles[id]!=='Torch')continue;
+      const x=100*(obj.x+16-c.worldView.x)/c.worldView.width,y=100*(obj.y+5-c.worldView.y)/c.worldView.height;
+      if(x< -20||x>120||y< -20||y>120)continue;
+      lights.push('radial-gradient(circle at '+x+'% '+y+'%,rgba(255,195,88,.68),transparent '+(90+4*Math.sin(t*5))+'px)');
+    }
+    if(lights.length)this.dayShade.style.backgroundImage=lights.slice(0,18).join(',');
+    const rain=w==='Rain',snow=w==='Snow',speed=w==='Wind'?125:30;
+    for(let i=0;i<(rain?115:snow?60:22);i++){
+      const x=(i*177.71+t*(speed+i%8)+Math.sin(t+i)*9)%c.width;
+      const y=(i*89.3+t*(rain?440:snow?55:12)+Math.sin(i+t)*4+10)%c.height;
+      if(rain)g.lineStyle(1,0xb6ddfa,.6).lineBetween(x,y,x-2,y+11);
+      else g.fillStyle(snow?0xffffff:this.season()===2?0xfab054:0xffefaa,.65).fillRect(x,y,snow?3:4,2);
+    }
+  }
+  seedKey(){return this.story.seed==='radish'?'seeds':this.story.seed+'Seed';}
+  harvest(p){
+    const kind=p.kind||'radish';
+    this.bag[kind]+=1+Math.min(2,Math.floor(this.level('Farming')/3));
+    if(kind==='radish')this.bag.seeds++;
+    this.gain('Farming');p.crop=false;p.age=0;
+    return kind;
+  }
   initFarm(){
     this.resources=new Map();this.plotViews=new Map();this.damage=new Map();
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
-    this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
-    this.money=Math.max(0,Number(save.money)||0);this.sellItems={4:{key:'seeds',name:'Radish seeds',price:3},6:{key:'wood',name:'Wood',price:2},7:{key:'stone',name:'Stone',price:3},8:{key:'radish',name:'Radish',price:15}};this.shipped=Object.fromEntries(Object.values(this.sellItems).map(item=>[item.key,Math.max(0,Number(save.shipped?.[item.key])||0)]));this.pendingReport=save.pendingReport||null;this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
+    this.story={tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},...save.story};this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
+    this.money=Math.max(0,Number(save.money)||0);this.sellItems={4:{key:'seeds',name:'Radish seeds',price:3},6:{key:'wood',name:'Wood',price:2},7:{key:'stone',name:'Stone',price:3},8:{key:'radish',name:'Radish',price:15}};this.shipped=Object.fromEntries(Object.values(this.sellItems).map(item=>[item.key,Math.max(0,Number(save.shipped?.[item.key])||0)]));this.pendingReport=save.pendingReport||null;this.bag={fish:0,copper:0,crystal:0,torch:0,carrot:0,turnip:0,carrotSeed:0,turnipSeed:0,seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
-  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
+  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({story:this.story,removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px Silkscreen, monospace;text-align:center;';
@@ -588,7 +882,8 @@ class WorldScene extends Phaser.Scene {
     this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();this.dayShade.remove();this.clockLabel.remove();this.energyLabel.remove();this.moneyLabel.remove();this.shippingPanel?.remove();this.reportPanel?.remove();});this.refreshFarmUI();
   }
   refreshFarmUI(){
-    const counts=[null,null,null,null,this.bag.seeds,null,this.bag.wood,this.bag.stone,this.bag.radish];
+    this.itemNames[4]=this.story.seed+' seeds';
+    const counts=[null,null,null,null,this.bag[this.seedKey()],null,this.bag.wood,this.bag.stone,this.bag.radish];
     for(const group of [this.slots,this.inventoryHot,this.bagSlots])group.forEach(b=>{
       const index=Number(b.dataset.inventorySlot),id=this.inventoryLayout[index];
       b.icon.style.visibility=id==null?'hidden':'visible';if(id!=null)b.icon.src=this.itemIcons[id];
@@ -609,7 +904,7 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(p.wet?0x50382a:0x89603e);g.fillRoundedRect(px+1,py+1,30,30,3);
     g.fillStyle(p.wet?0x79523a:0xb08655);for(let i=0;i<3;i++)g.fillRect(px+4,py+6+i*8,24,2);
     let crop=g.cropSprite;
-    if(p.crop){if(!crop||!crop.scene){crop=this.add.image(px+16,py+32,'radish-'+p.age).setOrigin(.5,1).setScale(2).setDepth(-79);g.cropSprite=crop;const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)chunk.push(crop);}else crop.setTexture('radish-'+p.age);}
+    if(p.crop){if(!crop||!crop.scene){crop=this.add.image(px+16,py+32,'radish-'+p.age).setOrigin(.5,1).setScale(2).setDepth(-79);g.cropSprite=crop;const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)chunk.push(crop);}else crop.setTexture('radish-'+p.age);crop.setTint(p.kind==='carrot'?0xffab54:p.kind==='turnip'?0xb890ef:0xffffff);}
     else if(crop&&crop.scene){crop.destroy();g.cropSprite=null;}
   }
   targetAt(w){
@@ -644,7 +939,7 @@ class WorldScene extends Phaser.Scene {
     if(p?.crop&&p.age>=3&&!r){
       this.sitting=false;this.swingUntil=this.time.now+420;this.swingTool=5;this.picking=true;
       const dx=hitX-this.player.x,dy=hitY-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
-      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;p.crop=false;p.age=0;this.bag.radish++;this.bag.seeds++;this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice('+1 radish, +1 seed');this.floatReward(hitX,hitY,'+1 radish');});
+      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;const kind=this.harvest(p);this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice('Harvested '+kind);this.floatReward(hitX,hitY,'+'+kind);});
       return;
     }
     this.picking=false;if(tool>=5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
@@ -652,9 +947,9 @@ class WorldScene extends Phaser.Scene {
     if(!r){
       if(this.terrain(x,y)!=='farm')return this.notice('Choose a farm tile.');
       if(x>=45&&x<=51&&y>=28&&y<=32)return this.notice('Keep the farmhouse clear.');
-      if(tool===2&&p)return this.notice('Already tilled.');
+      if(this.story.tiles[key])return this.notice('Lift decoration in Craft.');if(tool===2&&p)return this.notice('Already tilled.');
       if(tool===3&&(!p||p.wet))return this.notice(p?'Already watered.':'Till the soil first.');
-      if(tool===4&&(!p||p.crop||!this.bag.seeds))return this.notice(!this.bag.seeds?'No seeds left.':'Choose empty tilled soil.');
+      if(tool===4&&(!p||p.crop||!this.bag[this.seedKey()]))return this.notice(!this.bag[this.seedKey()]?'No seeds left.':'Choose empty tilled soil.');
       if(tool<2)return this.notice('Nothing to clear here.');
     }
     this.sitting=false;this.swingUntil=this.time.now+420;this.swingTool=tool;
@@ -666,13 +961,13 @@ class WorldScene extends Phaser.Scene {
       this.energy-=cost;r.hp--;this.damage.set(key,r.hp);
       if(r.hp>0){this.saveFarm();this.refreshFarmUI();this.tweens.add({targets:r.sprite,angle:3,duration:65,yoyo:true,repeat:1,onComplete:()=>{if(r.sprite.scene)r.sprite.setAngle(0);}});this.notice(r.kind==='tree'?'Chop! '+r.hp+' hits left':'Crack! '+r.hp+' hits left');return;}
       this.removed.add(key);this.damage.delete(key);this.resources.delete(key);this.solidGroup.remove(r.body,false,false);r.body.destroy();r.sprite.destroy();
-      const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5:3;this.bag[item]+=amount;this.notice('+'+amount+' '+item);this.floatReward(hitX,hitY,'+'+amount+' '+item);
+      const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5+Math.min(4,this.level('Forestry')-1):3;this.gain(r.kind==='tree'?'Forestry':'Mining');this.bag[item]+=amount;this.notice('+'+amount+' '+item);this.floatReward(hitX,hitY,'+'+amount+' '+item);
     }else if(this.terrain(x,y)!=='farm'){return this.notice('Choose a farm tile.');}
     else if(x>=45&&x<=51&&y>=28&&y<=32){return this.notice('Keep the farmhouse clear.');}
     else if(tool===2){if(p)return this.notice('Already tilled.');this.plots.set(key,{wet:false,crop:false,age:0});this.notice('Soil tilled.');}
-    else if(tool===4){if(!p||p.crop)return this.notice('Choose empty tilled soil.');if(!this.bag.seeds)return this.notice('No seeds left.');this.bag.seeds--;p.crop=true;p.age=0;this.notice('Radish planted.');}
+    else if(tool===4){if(!p||p.crop)return this.notice('Choose empty tilled soil.');if(!this.bag[this.seedKey()])return this.notice('No seeds left.');this.bag[this.seedKey()]--;p.kind=this.story.seed;p.crop=true;p.age=0;this.notice(p.kind+' planted.');}
     else if(tool===3){if(!p)return this.notice('Till the soil first.');p.wet=true;this.notice('Watered.');}
-    else if(tool===5){if(!p?.crop||p.age<3)return this.notice('Not ready to harvest.');p.crop=false;p.age=0;this.bag.radish++;this.bag.seeds++;this.notice('+1 radish, +1 seed');}
+    else if(tool===5){if(!p?.crop||p.age<3)return this.notice('Not ready to harvest.');const kind=this.harvest(p);this.notice('Harvested '+kind);}
     else return this.notice('Nothing to clear here.');
     if(!r)this.energy-=cost;
     if(this.plots.has(key)){const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)for(const o of chunk)if(o.scene&&o.decoKey===key)o.destroy();}
@@ -694,7 +989,7 @@ class WorldScene extends Phaser.Scene {
     const items=Object.entries(this.sellItems).filter(([id,item])=>this.shipped[item.key]>0).map(([id,item])=>({id:Number(id),name:item.name,qty:this.shipped[item.key],price:item.price}));
     const total=items.reduce((sum,item)=>sum+item.qty*item.price,0);
     this.money+=total;for(const key of Object.keys(this.shipped))this.shipped[key]=0;this.pendingReport={day:this.day,items,total};
-    this.dayMinute=rest?360:0;if(rest)this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&p.wet)p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
+    this.dayMinute=rest?360:0;if(rest)this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&(p.wet||this.weather(this.day-1)==='Rain'))p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
     this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Water your crops!');this.showEarningsReport();
   }
 
@@ -799,7 +1094,7 @@ class WorldScene extends Phaser.Scene {
     const m=this.dayMinute,h=Math.floor(m/60),minute=Math.floor(m%60/5)*5;
     const stamp=(h%12||12)+':'+String(minute).padStart(2,'0')+' '+(h<12?'AM':'PM');
     const phase=h<5||h>=20?'Night':h<8?'Dawn':h<17?'Daylight':'Dusk';
-    const label='DAY '+this.day+' · '+stamp+' · '+phase;
+    const label=this.weather()+' · DAY '+this.day+' · '+stamp+' · '+phase;
     if(this.clockLabel.textContent!==label)this.clockLabel.textContent=label;
     const stops=[[0,24,34,79,.58],[300,24,34,79,.58],[360,224,139,75,.23],[480,255,235,180,0],[960,255,235,180,0],[1080,217,112,55,.25],[1200,24,34,79,.58],[1440,24,34,79,.58]];
     let i=0;while(i<stops.length-2&&m>stops[i+1][0])i++;
@@ -809,6 +1104,7 @@ class WorldScene extends Phaser.Scene {
     if(delta&&this.time.now>(this.nextClockSave||0)){this.nextClockSave=this.time.now+15000;this.saveFarm();}
   }
   update() {
+    if(this.book?.open){this.player.body.setVelocity(0,0);return;}this.atmosphere();
     this.updateDayCycle(this.game.loop.delta);
     const body = this.player.body;
     if(this.sleeping||this.pendingReport||this.dialogPanel?.style.display==='block'){body.setVelocity(0,0);return;}
