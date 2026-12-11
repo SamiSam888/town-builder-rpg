@@ -141,9 +141,9 @@ class WorldScene extends Phaser.Scene {
     g.lineStyle(2, 0x4a4034, 1);
     g.strokeRect(x - w/2 + 22, y - 18, 24, 25);
     g.strokeRect(x + w/2 - 46, y - 18, 24, 25);
-    const obstacle = this.add.zone(x, y + 5, w - 12, h - 28);
+    const obstacle = this.add.zone(x, y + 15, w - 8, h - 30);
     this.solidGroup.add(obstacle);
-    obstacle.body.setSize(w - 12, h - 28);
+    obstacle.body.setSize(w - 8, h - 30);
     obstacle.body.updateFromGameObject();
     this.add.text(x, y - h/2 - 38, label, {
       fontFamily: 'DM Mono, monospace', fontSize: '10px', color: '#f0e6c9',
@@ -157,8 +157,10 @@ class WorldScene extends Phaser.Scene {
     g.fillRect(x - 3, y - 12, 6, 26);
     g.fillRect(x - 14, y - 7, 28, 5);
     g.fillRect(x - 14, y + 3, 28, 5);
-    const block = this.add.zone(x, y, 18, 20);
+    const block = this.add.zone(x, y + 1, 14, 16);
     this.solidGroup.add(block);
+    block.body.setSize(14, 16);
+    block.body.updateFromGameObject();
   }
 
   drawTree(x, y) {
@@ -174,8 +176,10 @@ class WorldScene extends Phaser.Scene {
     g.fillCircle(x + 13, y - 19, 16);
     g.fillStyle(0x58754a, 1);
     g.fillCircle(x - 4, y - 29, 9);
-    const trunk = this.add.zone(x, y + 9, 18, 18);
+    const trunk = this.add.zone(x, y + 14, 10, 20);
     this.solidGroup.add(trunk);
+    trunk.body.setSize(10, 20);
+    trunk.body.updateFromGameObject();
   }
 
   addRock(x, y) {
@@ -184,8 +188,10 @@ class WorldScene extends Phaser.Scene {
     g.fillPoints([{x:x-14,y:y+9},{x:x-10,y:y-5},{x:x+1,y:y-12},{x:x+14,y:y-4},{x:x+17,y:y+9}], true);
     g.fillStyle(0x788477, 1);
     g.fillPoints([{x:x-8,y:y-4},{x:x+1,y:y-10},{x:x+7,y:y-3}], true);
-    const rock = this.add.zone(x, y, 28, 20);
+    const rock = this.add.zone(x, y, 22, 16);
     this.solidGroup.add(rock);
+    rock.body.setSize(22, 16);
+    rock.body.updateFromGameObject();
   }
 
   drawPlayer(container) {
