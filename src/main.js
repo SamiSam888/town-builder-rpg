@@ -245,7 +245,7 @@ const config = {
   backgroundColor: '#526d48',
   pixelArt: true,
   antialias: false,
-  physics: { default: 'arcade', arcade: { debug: false } },
+  physics: { default: 'arcade', arcade: { debug: true, debugShowBody: true, debugShowStaticBody: true, debugShowVelocity: false } },
   scene: [WorldScene],
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }
 };
