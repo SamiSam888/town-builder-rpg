@@ -244,4 +244,33 @@ const config = {
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }
 };
 
-new Phaser.Game(config);
+// Startup diagnostics: show runtime errors in the page instead of leaving a blank green canvas.
+function showStartupError(title, detail) {
+  let panel = document.getElementById('startup-error');
+  if (!panel) {
+    panel = document.createElement('pre');
+    panel.id = 'startup-error';
+    panel.style.cssText = 'position:relative;z-index:20;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px;padding:14px;background:#321f1c;color:#ffe4d6;border:1px solid #b96b52;border-radius:8px;font:12px/1.5 monospace;max-height:260px;overflow:auto;';
+    document.querySelector('#game-shell')?.appendChild(panel);
+  }
+  panel.textContent = title + '\\n' + String(detail || 'No additional details');
+}
+
+window.addEventListener('error', (event) => {
+  showStartupError('HEARTHWOOD RUNTIME ERROR', event.error?.stack || event.message);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  showStartupError('HEARTHWOOD STARTUP ERROR', event.reason?.stack || event.reason);
+});
+
+try {
+  const game = new Phaser.Game(config);
+  game.events.once('ready', () => {
+    const status = document.createElement('div');
+    status.textContent = 'Game engine started — if the world is still blank, send the error shown here or in the browser console.';
+    status.style.cssText = 'padding:8px 12px;color:#d8d2b3;font:11px monospace;';
+    document.querySelector('#game-shell')?.appendChild(status);
+  });
+} catch (error) {
+  showStartupError('HEARTHWOOD COULD NOT START', error.stack || error);
+}
