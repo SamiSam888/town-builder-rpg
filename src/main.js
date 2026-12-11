@@ -266,6 +266,7 @@ window.addEventListener('unhandledrejection', (event) => {
 try {
   const game = new Phaser.Game(config);
   game.events.once('ready', () => {
+    document.getElementById('boot-status')?.remove();
     const status = document.createElement('div');
     status.textContent = 'Game engine started — if the world is still blank, send the error shown here or in the browser console.';
     status.style.cssText = 'padding:8px 12px;color:#d8d2b3;font:11px monospace;';
