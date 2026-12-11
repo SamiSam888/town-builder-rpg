@@ -379,7 +379,7 @@ class WorldScene extends Phaser.Scene {
   drawPlayer(container){
     const shadow=this.add.graphics();shadow.fillStyle(0x26352a,.35);shadow.fillEllipse(0,22,26,9);
     this.playerArt=this.add.image(0,22,'pixel-farmer',0).setOrigin(.5,.875).setScale(2);
-    this.heldArt=this.add.image(14,8,'held-0').setOrigin(.5,.8);
+    this.heldArt=this.add.image(0,19,'pixel-tools',0).setOrigin(.5,.5).setVisible(false);
     container.add([shadow,this.playerArt,this.heldArt]);this.facing='down';
   }
   animatePlayer(vx,vy){
@@ -392,13 +392,11 @@ class WorldScene extends Phaser.Scene {
     const frame=row===2?8+(moving?Math.floor(now/110)%2:0):row*4+(moving?Math.floor(now/(this.keys.SHIFT.isDown?75:125))%4:0);
     this.playerArt.setTexture('pixel-farmer',frame).setOrigin(.5,.875).setPosition(0,22+5*bend).setScale(2,2-.25*bend).setFlipX(side<0);
     const tool=active?this.swingTool:this.selected;
-    this.heldArt.setVisible(!picking&&tool<5);
-    if(active&&tool<4){
+    this.heldArt.setVisible(active&&!picking&&tool<4);
+    if(active&&!picking&&tool<4){
       const toolRow=[1,2,1,0][tool];
       const col=Math.min(3,Math.floor(phase*4));
-      this.heldArt.setTexture('pixel-tools',toolRow*4+col).setOrigin(.5,.5).setPosition(side*8,5).setScale(2).setRotation(0).setFlipX(side<0);
-    }else{
-      this.heldArt.setTexture('held-'+Math.min(5,tool)).setOrigin(.5,.8).setScale(1.5).setPosition(side*13,10+(moving?Math.sin(now/90)*2:0)).setRotation(side*.18).setFlipX(side<0);
+      this.heldArt.setTexture('pixel-tools',toolRow*4+col).setOrigin(.5,.5).setPosition(side*4,19).setScale(2).setRotation(0).setFlipX(side<0);
     }
     if(up)this.player.moveBelow(this.heldArt,this.playerArt);else this.player.moveAbove(this.heldArt,this.playerArt);
   }
