@@ -15,6 +15,7 @@ class WorldScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.initFarm();
     this.makeTreeTextures();
+    this.makeNatureTextures();
     this.drawWorld();
 
     this.player = this.add.container(52*TILE, 35*TILE);
@@ -132,6 +133,7 @@ class WorldScene extends Phaser.Scene {
         if(type==='cliff'||type==='valleycliff'){g.fillStyle(0x4d463c);g.fillRect(px,py+8,32,24);g.fillStyle(0x93816a);g.fillRect(px+2,py+8,28,5);g.fillStyle(0x63804c);g.fillRect(px,py,32,7);g.fillStyle(0x635747);g.fillRect(px+8+n%9,py+15,3,15);}
         if(type==='forestwall'){if((x+y)%2===0)this.drawTree(px+16,py+16);}
         if(type==='fence'){const vertical=this.terrain(x,y-1)==='fence'||this.terrain(x,y+1)==='fence';g.fillStyle(0x493a29);if(vertical){g.fillRect(px+10,py,12,32);g.fillStyle(0xa18151);g.fillRect(px+12,py,4,32);g.fillRect(px+8,py+8,16,8);}else{g.fillRect(px,py+10,32,13);g.fillStyle(0xa18151);g.fillRect(px,py+11,32,4);g.fillRect(px+12,py+6,7,22);}}
+        if(['grass','farm','woods','mountain','sand'].includes(type)&&n%5===0&&!this.plots.has(x+','+y)){const kind=type==='woods'?(n%3===0?'mushroom':'fern'):type==='mountain'?'pebbles':type==='sand'?'reeds':['flowers','daisies','fern','clover'][n%4];const deco=this.add.image(px+8+n%16,py+12+n%13,'nature-'+kind).setDepth(-95);deco.decoKey=x+','+y;}
         if(type==='plaza'){g.lineStyle(1,0x777766,.5);g.strokeRect(px+1,py+1,30,30);}
         if((type==='woods'&&n<23)||(type==='grass'&&n<3&&(x<40||y>100||x>170))) this.drawTree(px+16,py+16);
         if(type==='mountain'&&n<20) this.addRock(px+16,py+16);
@@ -196,15 +198,33 @@ class WorldScene extends Phaser.Scene {
   makeTreeTextures() {
     for(let v=0;v<3;v++){
       const g=this.make.graphics({x:0,y:0,add:false});
-      g.fillStyle(0x263b29,.35);g.fillEllipse(32,76,49,12);
-      g.fillStyle(0x523b29);g.fillRect(27,39,11,37);g.fillStyle(0x906747);g.fillRect(29,43,4,30);
-      const colors=v===1?[0x263f35,0x365b43,0x547951]:v===2?[0x43512e,0x657b39,0x89984e]:[0x29482e,0x3c663b,0x638b49];
-      for(let k=0;k<3;k++){
-        g.fillStyle(colors[k]);
-        if(v===1){for(let j=0;j<3;j++){const w=12+j*7-k*3;g.fillPoints([{x:32,y:3+j*14+k*2},{x:32-w,y:35+j*14-k*3},{x:32+w,y:35+j*14-k*3}],true);}}
-        else {for(let j=0;j<7;j++){const x=12+(j*17)%40,y=15+(j*11)%29-k*3;g.fillRect(x-7+k*2,y-8,20-k*3,22-k*3);g.fillRect(x-11+k*2,y-3,27-k*4,12);}}
+      const colors=v===1?[0x203c34,0x355b43,0x527b4d,0x789858]:v===2?[0x39492b,0x60753a,0x89984e,0xb0b967]:[0x27462f,0x3d663b,0x608849,0x8fa85b];
+      g.fillStyle(0x263b29,.35);g.fillEllipse(32,77,49,10);
+      g.fillStyle(0x493326);g.fillRect(26,38,12,37);g.fillRect(23,72,18,4);
+      g.fillStyle(0x805b3c);g.fillRect(29,40,5,32);g.fillStyle(0xb18a58);g.fillRect(29,48,2,15);
+      // Pixel clusters build a silhouette with a shaded underside and sunlit crown.
+      for(let y=0;y<64;y+=2)for(let x=0;x<64;x+=2){
+        const hash=((x*73856093^y*19349663^v*83492791)>>>0)%100;
+        const shape=v===1?Math.abs(x-32)<Math.max(0,Math.min(28,((y+5)%19)*1.6+Math.floor(y/19)*5)):Math.min(((x-23)/22)**2+((y-28)/25)**2,((x-41)/20)**2+((y-31)/24)**2,((x-32)/22)**2+((y-17)/17)**2)<1+(hash%7-3)*.025;
+        if(!shape||y<3||y>58)continue;
+        const shade=Math.max(0,Math.min(3,Math.floor(3.4-y/23-x/70+(hash%9===0?.7:0))));
+        g.fillStyle(colors[shade]);g.fillRect(x,y,2,2);
       }
       g.generateTexture('tree-'+v,64,84);g.destroy();
+    }
+  }
+
+  makeNatureTextures(){
+    for(const kind of ['flowers','daisies','fern','clover','mushroom','pebbles','reeds']){
+      const g=this.make.graphics({x:0,y:0,add:false});
+      const r=(x,y,w,h,color)=>{g.fillStyle(color);g.fillRect(x,y,w,h);};
+      if(kind==='flowers'||kind==='daisies'){
+        for(const [x,y] of [[5,7],[12,3],[18,9]]){r(x,y+3,2,9,0x385b35);r(x-3,y+8,4,2,0x8aa35a);r(x-2,y,6,5,kind==='flowers'?0xb76d9c:0xf1e5c0);r(x,y-2,2,9,kind==='flowers'?0xdba0bc:0xfff5d8);r(x,y+1,2,2,0xe4b34e);}
+      }else if(kind==='mushroom'){
+        for(const [x,y] of [[6,10],[15,5]]){r(x,y+5,3,7,0xe0c5a0);r(x-3,y+1,9,5,0x984b39);r(x-1,y-1,5,3,0xc87951);r(x,y+1,2,2,0xf3d9b4);}
+      }else if(kind==='pebbles'){r(3,13,7,4,0x626c62);r(4,12,4,2,0xa4aa92);r(14,8,6,5,0x747c6c);}
+      else {for(let i=0;i<5;i++){const x=3+i*4,y=5+(i*7)%8;r(x,y,2,15-y,0x476b3b);r(x-2,y+2,4,3,0x78984c);r(x+1,y+5,4,2,0x9aad62);}}
+      g.generateTexture('nature-'+kind,24,24);g.destroy();
     }
   }
 
@@ -291,6 +311,7 @@ class WorldScene extends Phaser.Scene {
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,x*32+16,y*32+16)>80)return this.notice('Move closer.');
     if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+280;
     const r=this.resources.get(key),p=this.plots.get(key),tool=this.selected;
+    this.toolEffect(x*32+16,y*32+16,tool);
     if(r){
       if((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
       r.hp--;this.damage.set(key,r.hp);
@@ -304,7 +325,15 @@ class WorldScene extends Phaser.Scene {
     else if(tool===3){if(!p)return this.notice('Till the soil first.');p.wet=true;this.notice('Watered.');}
     else if(tool===5){if(!p?.crop||p.age<3)return this.notice('Not ready to harvest.');p.crop=false;p.age=0;this.bag.radish++;this.bag.seeds++;this.notice('+1 radish, +1 seed');}
     else return this.notice('Nothing to clear here.');
+    if(this.plots.has(key)){const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)for(const o of chunk)if(o.scene&&o.decoKey===key)o.destroy();}
     this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();
+  }
+  toolEffect(x,y,tool){
+    const g=this.add.graphics().setDepth(11000);
+    const color=tool===3?0x8ed5e4:tool===0?0xc49a64:tool===1?0xb9c0ae:0xe4c38a;
+    g.lineStyle(3,color,.9);g.beginPath();g.arc(0,0,15,-1.7,.8);g.strokePath();
+    for(let i=0;i<6;i++){g.fillStyle(color);g.fillRect(Math.cos(i*1.05)*13,Math.sin(i*1.05)*13,3,3);}
+    g.setPosition(x,y);this.tweens.add({targets:g,alpha:0,scale:1.6,duration:260,onComplete:()=>g.destroy()});
   }
   nextDay(){
     this.day++;for(const [key,p] of this.plots){if(p.crop&&p.wet)p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
@@ -333,6 +362,7 @@ class WorldScene extends Phaser.Scene {
     g.fillRect(-4, -14, 2, 2);
     g.fillRect(4, -14, 2, 2);
     container.add(g);
+    this.playerArt=g;
   }
 
   addWorldLabels() {
@@ -361,6 +391,7 @@ class WorldScene extends Phaser.Scene {
     if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += speed;
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
     body.setVelocity(vx, vy);
+    if(this.playerArt){const moving=Math.abs(vx)+Math.abs(vy)>0;this.playerArt.y=moving?Math.round(Math.sin(this.time.now/75)*1.5):0;this.playerArt.scaleX=vx<0?-1:vx>0?1:this.playerArt.scaleX;this.playerArt.rotation=moving?Math.sin(this.time.now/90)*.035:0;}
     this.player.setDepth(this.player.y+22);
     this.streamChunks();
     if(this.refreshMap && this.time.now>(this.nextMapUpdate||0)){this.refreshMap();this.nextMapUpdate=this.time.now+100;}
