@@ -48,12 +48,12 @@ class WorldScene extends Phaser.Scene {
 
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');
     this.input.keyboard.on('keydown-C',event=>{
-      if(event.repeat||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex')return;
+      if(this.insideHome||event.repeat||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex')return;
       this.sitting=!this.sitting;
       if(this.sitting)this.player.body.setVelocity(0,0);
     });
     this.input.keyboard.on('keydown-Q',event=>{
-      if(event.repeat||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'||this.time.now<(this.toolReady||0))return;
+      if(this.insideHome||event.repeat||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'||this.time.now<(this.toolReady||0))return;
       this.toolReady=this.time.now+420;
       this.sitting=false;this.picking=false;this.swingTool='sword';this.swingUntil=this.time.now+420;
     });
@@ -81,18 +81,89 @@ class WorldScene extends Phaser.Scene {
   }
 
   createHome(){
-    const host=document.getElementById('game'),room=document.createElement('div');
-    room.style.cssText='position:absolute;inset:0;z-index:12;background:#342c25;display:none;align-items:center;justify-content:center;color:#f4e2bb;font:16px monospace;';
-    const inner=document.createElement('div');inner.style.cssText='width:75%;max-width:440px;background:#69503a;border:6px solid #9d7951;padding:24px;text-align:center;box-shadow:0 8px 24px #0008;';
-    const heading=document.createElement('h2');heading.textContent='Your farmhouse';
-    const desc=document.createElement('p');desc.textContent='A quiet place to rest after a day on the farm.';
-    const sleep=document.createElement('button');sleep.textContent='Sleep until tomorrow';const exit=document.createElement('button');exit.textContent='Return outside';
-    for(const b of [sleep,exit])b.style.cssText='display:block;margin:12px auto;padding:12px;background:#e1c69a;color:#3e3025;border:2px solid #a88b61;font:14px monospace;cursor:pointer;';
-    sleep.onclick=()=>{this.nextDay();room.style.display='none';sleep.blur();};exit.onclick=()=>{room.style.display='none';exit.blur();};
-    inner.append(heading,desc,sleep,exit);room.append(inner);host.append(room);this.homePanel=room;
-    this.input.keyboard.on('keydown-F',()=>{if(room.style.display==='flex'){room.style.display='none';return;}if(Phaser.Math.Distance.Between(this.player.x,this.player.y,48*32,30*32+80)<115){room.style.display='flex';this.player.body.setVelocity(0,0);}else this.notice('Approach your farmhouse to enter.');});
+    this.input.keyboard.on('keydown-F',()=>{
+      if(this.insideHome){this.leaveHome();return;}
+      if(Phaser.Math.Distance.Between(this.player.x,this.player.y,48*32,30*32+80)<115)this.enterHome();
+      else this.notice('Approach your farmhouse to enter.');
+    });
     this.add.text(48*32,30*32+82,'F · Enter home',{fontFamily:'monospace',fontSize:'12px',color:'#f4e2bb',backgroundColor:'#40372b',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9000);
-    this.events.once('shutdown',()=>room.remove());
+  }
+  enterHome(){
+    if(this.insideHome)return;
+    this.insideHome=true;this.outsidePosition={x:this.player.x,y:this.player.y};
+    this.player.body.setVelocity(0,0);this.swingUntil=0;this.sitting=false;
+    const camera=this.cameras.main;
+    camera.stopFollow();camera.removeBounds();camera.setZoom(1.5);camera.centerOn(-1000,-1000);
+    this.physics.world.setBounds(-1240,-1140,480,300);
+    this.player.body.reset(-1000,-910);
+    this.homeObjects=[];this.homeBlocks=[];
+    const rect=(x,y,w,h,c,depth=10000)=>{
+      const o=this.add.rectangle(x-1000,y-1000,w,h,c).setDepth(depth);
+      this.homeObjects.push(o);return o;
+    };
+    const label=(x,y,t)=>{
+      const o=this.add.text(x-1000,y-1000,t,{fontFamily:'monospace',fontSize:'12px',color:'#f7e4bd',backgroundColor:'#493529',padding:{x:4,y:3}}).setOrigin(.5).setDepth(10004);
+      this.homeObjects.push(o);return o;
+    };
+    const block=(x,y,w,h)=>{
+      const o=this.add.zone(x-1000,y-1000,w,h);
+      this.physics.add.existing(o,true);this.homeObjects.push(o);
+      this.homeBlocks.push(this.physics.add.collider(this.player,o));
+    };
+    rect(0,0,1000,700,0x211b19,9998);
+    rect(0,10,480,300,0x65432e,9999);
+    for(let y=-104;y<150;y+=16)for(let x=-224;x<240;x+=64){
+      rect(x,y,62,15,((x+y)%3===0)?0xb48252:0xa57549,10000);
+    }
+    rect(0,-126,480,52,0xd4b68a);rect(0,-102,480,7,0x765039);
+    rect(-230,20,20,280,0x79513a);rect(230,20,20,280,0x79513a);
+    rect(-70,-127,54,36,0x69472e);rect(-70,-127,44,26,0x91bac2);rect(-70,-127,3,26,0xe6d5ad);rect(-70,-127,44,3,0xe6d5ad);
+    block(0,-117,480,42);block(-230,20,20,280);block(230,20,20,280);
+    rect(-145,-55,74,104,0x69452e,10002);rect(-145,-55,62,90,0xf1dfba,10002);
+    rect(-145,-87,50,22,0xfff2d5,10002);
+    const blanket=rect(-145,-34,62,53,0x537b70,10003);rect(-145,-57,62,5,0x9ab39a,10003);
+    block(-145,-55,74,104);
+    const bed=rect(-145,-55,76,108,0xffffff,10004).setAlpha(.001).setInteractive({useHandCursor:true});
+    bed.on('pointerdown',()=>this.sleepAtHome());label(-145,7,'Click bed to sleep');
+    rect(80,10,150,106,0x85564b);rect(80,10,138,94,0xc39b72);
+    for(const x of [32,128]){rect(x,10,26,34,0x704a32,10002);block(x,10,26,34);}
+    rect(80,10,72,58,0x67432d,10002);rect(80,4,72,48,0xb98754,10002);block(80,10,72,58);
+    rect(70,0,18,14,0xf0dfb6,10003);rect(96,0,10,12,0x537b70,10003);
+    rect(155,-77,100,48,0x704b32,10002);rect(155,-80,94,36,0x9b7048,10002);block(155,-77,100,48);
+    for(let i=0;i<5;i++)rect(120+i*16,-83,12,22,[0x80534c,0x647d60,0xc9a16b][i%3],10003);
+    rect(-100,70,84,48,0x8e5547);rect(-100,70,72,36,0xc28a69);
+    rect(0,151,68,18,0x493529);const door=rect(0,145,64,20,0x8b6547,10002).setInteractive({useHandCursor:true});
+    door.on('pointerdown',()=>this.leaveHome());label(0,130,'Exit · F');
+    this.homeBlanket=blanket;
+    this.tileCursor?.setVisible(false);
+    camera.fadeIn(220);
+  }
+  sleepAtHome(){
+    if(!this.insideHome||this.sleeping)return;
+    this.sleeping=true;this.player.body.setVelocity(0,0);
+    this.player.body.reset(-1100,-1045);
+    this.player.setVisible(false);
+    const z=this.add.text(-1145,-1090,'Z z z',{fontFamily:'monospace',fontSize:'20px',color:'#fff3cf'}).setDepth(10006);
+    const camera=this.cameras.main;
+    this.time.delayedCall(550,()=>{
+      camera.fadeOut(350);
+      this.time.delayedCall(400,()=>{
+        this.nextDay();z.destroy();this.player.body.reset(-1095,-1030);this.player.setVisible(true);
+        this.sleeping=false;camera.fadeIn(400);
+      });
+    });
+  }
+  leaveHome(){
+    if(!this.insideHome||this.sleeping)return;
+    this.insideHome=false;
+    for(const c of this.homeBlocks)c.destroy();
+    for(const o of this.homeObjects)o.destroy();
+    this.physics.world.setBounds(0,0,WORLD_W,WORLD_H);
+    this.player.body.reset(this.outsidePosition.x,this.outsidePosition.y);
+    const camera=this.cameras.main;
+    camera.setBounds(0,0,WORLD_W,WORLD_H).setZoom(1.25);
+    camera.startFollow(this.player,true,.08,.08);camera.centerOn(this.player.x,this.player.y);camera.fadeIn(220);
+    this.tileCursor?.setVisible(true);
   }
   createMobileControls(){
     if(!('ontouchstart' in window)&&navigator.maxTouchPoints===0)return;
@@ -372,6 +443,7 @@ class WorldScene extends Phaser.Scene {
     this.useTool(null,{x:this.player.x+dx,y:this.player.y+dy});
   }
   useTool(pointer,worldOverride){
+    if(this.insideHome)return;
     const w=worldOverride||this.cameras.main.getWorldPoint(pointer.x,pointer.y),{x,y,key,r,hitX,hitY}=this.targetAt(w);
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)>80)return this.notice('Move closer.');
     if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+420;
@@ -504,6 +576,7 @@ class WorldScene extends Phaser.Scene {
 
   update() {
     const body = this.player.body;
+    if(this.sleeping){body.setVelocity(0,0);return;}
     const running=this.keys.SHIFT.isDown;
     const speed = running ? 230 : 150;
     body.setMaxVelocity(speed,speed);
@@ -530,7 +603,8 @@ class WorldScene extends Phaser.Scene {
       }
     }
     this.animatePlayer(Math.abs(body.velocity.x)>8?body.velocity.x:0,Math.abs(body.velocity.y)>8?body.velocity.y:0);if(this.noticeUntil&&this.time.now>this.noticeUntil){this.farmNotice.textContent='';this.noticeUntil=0;}
-    this.player.setDepth(this.player.y+22);
+    this.player.setDepth(this.insideHome?10003:this.player.y+22);
+    if(this.insideHome)return;
     this.streamChunks();
     if(this.refreshMap && this.time.now>(this.nextMapUpdate||0)){this.refreshMap();this.nextMapUpdate=this.time.now+100;}
     if(this.time.now>(this.nextCursorUpdate||0)){this.updateTileCursor();this.nextCursorUpdate=this.time.now+50;}
