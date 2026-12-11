@@ -184,6 +184,7 @@ class WorldScene extends Phaser.Scene {
     this.physics.world.setBounds(-1240,-1140,480,300);
     this.player.body.reset(-1000,-910);
     this.homeObjects=[];this.homeBlocks=[];
+    for(const [id,type] of Object.entries(this.story.tiles))if(id.startsWith(room+'|'))this.paintDecor(id,type);
     const rect=(x,y,w,h,c,depth=10000)=>{
       const o=this.add.rectangle(x-1000,y-1000,w,h,c).setDepth(depth);
       this.homeObjects.push(o);return o;
@@ -219,13 +220,22 @@ class WorldScene extends Phaser.Scene {
         const [name,cost,loot]=routes[i],x=(i-(routes.length-1)/2)*134;
         rect(x,-27,108,88,0x69524a,10002);rect(x,-22,86,78,0x181628,10003);
         for(let j=0;j<7;j++)rect(x-39+13*j,-59+Math.abs(j-3)*4,11,15,[0x87bacc,0xe69051,0xba87fa][i],10004);
+        if(name==='Guarded'){
+          const tint=[0x947bc4,0x76ab62,0xd0c4dd,0xe18050,0x72d5ce][this.guardian().tier];
+          rect(x,34,26,16,tint,10004);rect(x,26,16,6,tint,10004);
+          for(const sign of [-1,1]){
+            rect(x+sign*6,32,4,4,0x281934,10005);
+            rect(x+sign*16,28,7,10,tint,10004);
+          }
+        }
         label(x,-20,name+' · '+cost+' E');
         label(x,6,Object.entries(loot).map(([k,n])=>n+' '+k).join(' '));
         const arch=rect(x,-20,105,95,0xffffff,10005).setAlpha(.001).setInteractive({useHandCursor:true});
         arch.on('pointerdown',()=>{
           if(this.currentRoom!=='MINE LIFT'||!this.insideHome)return;
           if(Math.hypot(this.player.x+1000-x,this.player.y+1020)>105)return this.notice('Walk closer to the tunnel.');
-          if(this.energy<cost)return this.notice('Rest at home first.');
+          if(this.book.open||this.pendingReport)return;if(this.energy<cost)return this.notice('Rest at home first.');
+          if(this.enterVein(cost,loot))return;
           this.dig(cost,loot);this.leaveHome();this.enterHome('MINE LIFT');
         });
       }
@@ -520,7 +530,7 @@ class WorldScene extends Phaser.Scene {
     const v=((Math.floor(x/32)*17+Math.floor(y/32)*31)%3+3)%3;
     const sprite=this.add.image(x,y+20,'tree-new').setOrigin(.5,.9).setDepth(y+20).setTint([0xffffff,0xe5f0d7,0xcbe0c3][v]);
     const trunk=this.add.zone(x,y+12,12,18);this.solidGroup.add(trunk);trunk.body.updateFromGameObject();
-    if(this.terrain(Math.floor(x/32),Math.floor(y/32))!=='forestwall'){sprite.resourceKey=key;this.resources.set(key,{kind:'tree',sprite,body:trunk,hp:this.damage.get(key)||3});}
+    if(this.terrain(Math.floor(x/32),Math.floor(y/32))!=='forestwall'){sprite.resourceKey=key;this.resources.set(key,{kind:'tree',sprite,body:trunk,hp:this.damage.get(key)||8});}
   }
 
   createMinimap() {
@@ -549,7 +559,7 @@ class WorldScene extends Phaser.Scene {
     this.solidGroup.add(rock);
     rock.body.setSize(22, 16);
     rock.body.updateFromGameObject();
-    g.resourceKey=key;this.resources.set(key,{kind:'rock',sprite:g,body:rock,hp:this.damage.get(key)||2});
+    g.resourceKey=key;this.resources.set(key,{kind:'rock',sprite:g,body:rock,hp:this.damage.get(key)||6});
   }
 
 
@@ -573,18 +583,73 @@ class WorldScene extends Phaser.Scene {
     host.append(button,d);
     button.onclick=()=>this.journal();
     this.input.keyboard.on('keydown-J',e=>{if(!e.repeat)this.journal();});
-    d.onclose=()=>{this.fishing=null;this.input.keyboard.enabled=true;this.input.enabled=true;};
+    d.onclose=()=>{this.fishing=null;this.fight=null;this.input.keyboard.enabled=true;this.input.enabled=true;};
     this.events.once('shutdown',()=>{d.remove();button.remove();this.ambience?.close();});
     this.decor=new Map();
     for(const [id,type] of Object.entries(this.story.tiles))this.paintDecor(id,type);
     this.wind=this.add.graphics().setDepth(9500).setScrollFactor(0);
   }
+  decorCosts(){
+    return {Torch:{torch:1},Slate:{stone:1},Oak:{wood:1},Brick:{stone:2},Mosaic:{stone:2,crystal:1},
+      Scarecrow:{wood:5,radish:1},'Hay bale':{wood:2,seeds:3},
+      'Fern bed':{wood:8,turnip:1},'Rose bed':{wood:8,radish:2},
+      'Oak chest':{wood:5},'Iron chest':{wood:6,iron:1},
+      'Pine wardrobe':{wood:9},'Walnut wardrobe':{wood:10,copper:1},
+      'Book shelf':{wood:6},'Pot shelf':{wood:5,stone:3}};
+  }
   paintDecor(id,type){
+    const indoor=id.includes('|');
+    if(indoor&&(!this.insideHome||!id.startsWith(this.currentRoom+'|')))return;
     this.decor.get(id)?.destroy();this.decor.delete(id);
     if(!type)return;
-    const [x,y]=id.split(',').map(Number);
+    const [x,y]=id.split('|').pop().split(',').map(Number);
     const g=this.add.graphics().setPosition(32*x,32*y).setDepth(type==='Torch'?32*y+28:-60);
     this.decor.set(id,g);
+    const path=['Slate','Oak','Brick','Mosaic'].includes(type);
+    if(indoor){this.homeObjects.push(g);g.setDepth(path?10001:10002);}
+    else if(!path)g.setDepth(y*32+24);
+    const box=(x,y,w,h,c)=>g.fillStyle(c).fillRect(x,y,w,h);
+    const dark=0x473029,gold=0xf3c572,wood=0xb57644;
+    if(type==='Brick'||type==='Mosaic'){
+      box(0,0,32,32,0x52483d);
+      for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+        const x=i*8,y=j*8;
+        if(type==='Mosaic')box(x,y,7,7,(i+j)%2?0x43837d:0xdccfa5);
+        else if((i+j)%2===0)box(x,y,Math.min(15,31-x),7,j%2?0xb05c42:0xc17b57);
+        else if(!i)box(x,y,7,7,0xbd7356);
+      }
+      return;
+    }
+    if(!path&&type!=='Torch'){
+      box(2,23,28,5,0x534432);
+      if(type==='Scarecrow'){
+        box(14,-8,4,35,dark);box(0,1,32,4,wood);box(7,0,18,14,0x536a88);
+        box(10,-12,12,12,gold);box(12,-7,2,2,dark);box(18,-7,2,2,dark);
+        box(9,-16,14,5,wood);box(5,-12,22,3,dark);
+      }else if(type==='Hay bale'){
+        box(1,6,30,19,0xb97730);box(1,5,30,9,gold);
+        for(const x of [6,23])box(x,5,3,20,0x89522b);
+      }else if(type.endsWith('bed')){
+        box(3,-9,26,36,dark);box(5,-6,22,29,0xf8ebc7);box(9,-4,14,6,0xffffff);
+        box(5,4,22,18,type==='Fern bed'?0x498263:0xb55469);box(5,17,22,2,gold);
+      }else if(type.endsWith('chest')){
+        box(2,5,28,21,dark);box(4,7,24,16,type==='Oak chest'?wood:0x7d95a4);
+        box(2,13,28,3,dark);box(14,12,5,6,gold);
+      }else{
+        box(2,-15,28,41,dark);
+        for(let i=0;i<2;i++){
+          if(type.endsWith('wardrobe')){
+            box(4+i*13,-12,11,35,type==='Pine wardrobe'?wood:0x805243);box(11+i*7,6,2,4,gold);
+          }else{
+            const y=i*18;
+            box(3,y,26,3,wood);
+            if(type==='Book shelf')for(let k=0;k<5;k++)box(5+k*4,y-10+k%3,3,10-k%3,[gold,0x527868,0xb95845][k%3]);
+            else for(const x of [6,18]){box(x,y-7,8,7,0xc97451);box(x+2,y-11,4,5,0x87ad63);}
+          }
+        }
+      }
+      return;
+    }
     if(type==='Torch'){
       g.fillStyle(0x453023).fillRect(14,7,5,21);
       g.fillStyle(0xff9130).fillCircle(16,5,7);g.fillStyle(0xffef91).fillCircle(16,4,4);
@@ -594,16 +659,87 @@ class WorldScene extends Phaser.Scene {
       g.fillStyle(type==='Slate'?0x899094:0xbe945f).fillRoundedRect(a+1,b,14,13,3);
     }
   }
+  metals(){return ['copper','iron','silver','cobalt','adamantite'];}
+  seam(){
+    const floor=this.story.depth+1;
+    const tier=Math.min(this.story.rank,[1,12,28,50,80].filter(n=>floor>=n).length-1);
+    const stride=[2,2,3,3,4][tier];
+    const start=[1,12,28,50,80][tier];
+    return {tier,key:this.metals()[tier],wait:(stride-(floor-start)%stride)%stride};
+  }
+  guardian(){
+    const {tier,wait}=this.seam();
+    if(wait||this.story.depth<3)return null;
+    const name=['Cave bat','Moss slime','Quartz crab','Ember imp','Deep wisp'][tier];
+    return {name,hp:3+tier*2,tier};
+  }
   routes(){
-    const cost=Math.max(2,6-this.level('Mining'));
-    const list=[['Creek',cost,{stone:3,copper:1}],['Vein',cost+3,{copper:3,stone:1}]];
+    const cost=Math.max(3,7-this.level('Mining'));
+    const {key,tier,wait}=this.seam();
+    const list=[['Creek',cost,{stone:3}]];
+    if(!wait)list.push([this.guardian()?'Guarded':'Vein',cost+4+tier*2,{[key]:1}]);
+    else list.push(['Rubble',cost+2,{stone:5}]);
     if((this.story.depth+1)%3===0)list.push(['Geode',cost+2,{crystal:2}]);
     return list;
   }
+  enterVein(cost,loot){
+    const enemy=this.guardian();
+    if(!enemy||!loot[this.seam().key])return false;
+    this.fight={...enemy,cost,loot,round:0,depth:this.story.depth};
+    this.journal('Battle');
+    return true;
+  }
+  battleMove(guard){
+    const f=this.fight;
+    if(!f||f.depth!==this.story.depth||this.energy<f.cost)return;
+    const heavy=(f.round+f.tier)%3===1;
+    const damage=guard?(heavy?3:0):2;
+    const drain=guard?0:heavy?6+f.tier:1;
+    f.hp-=damage;f.round++;
+    if(f.hp<=0){
+      this.fight=null;
+      this.dig(f.cost,f.loot);
+      const msg=f.name+' retreated! +1 '+Object.keys(f.loot)[0];
+      if(this.insideHome&&this.currentRoom==='MINE LIFT'){
+        this.book.close();this.leaveHome();this.enterHome('MINE LIFT');this.notice(msg);
+      }else this.journal('Mines',msg);
+      return;
+    }
+    this.energy=Math.max(0,this.energy-drain);this.saveFarm();this.refreshFarmUI();
+    if(this.energy<f.cost){this.fight=null;this.journal('Mines','Too tired. The lift kept your floor.');return;}
+    this.journal('Battle',guard?(heavy?'Counter! 3 damage.':'Blocked.'):('Hit for 2. Lost '+drain+' energy.'));
+  }
   dig(cost,loot){
+    if(this.energy<cost)return;
     this.energy-=cost;
-    for(const [key,n] of Object.entries(loot))this.bag[key]+=n;
+    for(const [key,n] of Object.entries(loot))this.bag[key]=(this.bag[key]||0)+n;
     this.story.depth++;this.gain('Mining');this.saveFarm();this.refreshFarmUI();
+  }
+  toolArea(x,y,tool){
+    const rank=this.story.rank;
+    if(!rank)return;
+    const side=this.facing==='left'||this.facing==='right';
+    const sign=this.facing==='left'||this.facing==='up'?-1:1;
+    const [width,length]=[[1,1],[1,3],[3,2],[3,3],[5,3],[5,5]][rank];
+    let count=1;
+    for(let i=0;i<length;i++)for(let j=-Math.floor(width/2);j<=Math.floor(width/2);j++){
+      if(!i&&!j)continue;
+      const a=x+(side?sign*i:j),b=y+(side?j:sign*i),key=a+','+b;
+      if(this.terrain(a,b)!=='farm'||this.resources.has(key)||this.story.tiles[key]||
+         (a>=45&&a<=52&&b>=28&&b<=33)||this.inShed(a,b))continue;
+      const p=this.plots.get(key);
+      if(tool===2&&!p)this.plots.set(key,{wet:false,crop:false,age:0});
+      else if(tool===3&&p&&!p.wet)p.wet=true;
+      else continue;
+      const chunk=this.chunks.get(Math.floor(a/16)+','+Math.floor(b/16));
+      if(chunk)for(const o of chunk)if(o.scene&&o.decoKey===key)o.destroy();
+      this.drawPlot(a,b);count++;
+    }
+    this.notice((tool===2?'Tilled ':'Watered ')+count+' tiles.');
+  }
+  inShed(x,y){
+    const pos=this.story.shed;
+    return pos&&Math.abs(pos[0]-x)<=2&&y>=pos[1]-4&&y<pos[1];
   }
   journal(page='Story',note='',person=null){
     const d=this.book,s=this.story,b=this.bag,room=this.insideHome?this.currentRoom:'';
@@ -629,6 +765,17 @@ class WorldScene extends Phaser.Scene {
     btn('Close ×',()=>d.close()).style.float='right';
     line(season+' '+((this.day-1)%28+1)+' · '+this.weather()+' · '+this.money+' G','strong');
     line(['wood','stone','copper','crystal','torch','fish'].map(k=>(b[k]||0)+' '+k).join(' · ')+' · '+this.energy+' energy');
+    line(this.metals().map(k=>k+' '+b[k]).join(' · '),'div');
+    if(page==='Battle'){
+      const f=this.fight,heavy=(f.round+f.tier)%3===1;
+      line(f.name+' · '+f.hp+' HP','h2');
+      line('Guarding '+Object.keys(f.loot)[0]+' · Reserve '+f.cost+' energy for mining. A finishing hit prevents retaliation.');
+      if(note)line(note,'strong');
+      line(heavy?'Charging! Guard to counter for 3. An unblocked charge costs '+(6+f.tier)+' energy.':'Quick swipe · 1 energy. Strike deals 2 damage. Guard blocks but only counters a charge.');
+      btn('Strike',()=>this.battleMove(false));btn('Guard',()=>this.battleMove(true));
+      btn('Retreat',()=>{this.fight=null;d.close();});
+      return;
+    }
     for(const tab of ['Story','Craft','Mines','Fish','Market','Calendar','People'])btn(tab,()=>this.journal(tab),page===tab);
     if(note)line(note,'h3');
     if(page==='Story'){
@@ -644,14 +791,28 @@ class WorldScene extends Phaser.Scene {
       btn(this.ambience?'Mute ambience':'Enable breeze sounds',()=>{this.toggleBreeze();this.journal();});
     }
     if(page==='Craft'){
+      const next=this.metals()[s.rank];
+      line('Tools · '+(this.metals()[s.rank-1]||'Starter')+' · '+['1×1','1×3','3×2','3×3','5×3','5×5'][s.rank]+' hoe and watering area','h3');
+      if(next)recipe('Forge '+next+' tool set',{[next]:[4,5,6,7,8][s.rank],wood:4,stone:5},()=>s.rank++);
+      line('Upgrades improve all four tools together. Aim at the first tile facing down the row.');
       recipe('Make 3 torches',{wood:2,stone:1},()=>b.torch+=3);
       if(!s.rod)recipe('Willow rod',{wood:3},()=>s.rod=true);
       const x=Math.floor(this.player.x/32),y=Math.floor((this.player.y+18)/32),id=x+','+y;
-      line('Stand on bare farm soil to lay a path or place a torch. Your feet mark the tile.');
-      if(s.tiles[id])btn('Lift decoration',()=>{b[{Torch:'torch',Slate:'stone',Oak:'wood'}[s.tiles[id]]]++;delete s.tiles[id];this.paintDecor(id);finish('Returned materials.');});
-      else if(this.terrain(x,y)==='farm'&&!this.plots.has(id)&&!this.resources.has(id)){
-        for(const [type,key] of Object.entries({Torch:'torch',Slate:'stone',Oak:'wood'}))recipe('Place '+type,{[key]:1},()=>{s.tiles[id]=type;this.paintDecor(id,type);});
-      }
+      const indoor=['YOUR HOUSE','STUDIO','SHED'].includes(room);
+      const pos=indoor?room+'|'+id:id;
+      const costs=this.decorCosts();
+      line('Decorate the tile under your feet. Furniture is decorative. Lift it to recover the full recipe.');
+      if(s.tiles[pos])btn('Lift '+s.tiles[pos],()=>{
+        for(const [key,n] of Object.entries(costs[s.tiles[pos]]))b[key]+=n;
+        delete s.tiles[pos];this.paintDecor(pos);finish('Returned materials.');
+      });
+      else if(indoor?(x*32>=-1210&&x*32<=-822&&y*32>=-1070&&y*32<=-930):
+        !room&&this.terrain(x,y)==='farm'&&!this.plots.has(id)&&!this.resources.has(id)&&!this.inShed(x,y)&&!(x>=45&&x<=52&&y>=28&&y<=33)){
+        for(const [type,cost] of Object.entries(costs)){
+          if(indoor&&['Torch','Hay bale','Scarecrow'].includes(type))continue;
+          recipe('Place '+type,cost,()=>{s.tiles[pos]=type;this.paintDecor(pos,type);});
+        }
+      }else line('Find clear farm soil or move toward the middle of your house, studio or shed.');
       if(!s.met)line('Meet Jun to unlock construction.');
       else{
         if(!s.shed&&!this.insideHome){
@@ -665,15 +826,25 @@ class WorldScene extends Phaser.Scene {
         }
         if(!s.wing)recipe('House expansion I · north studio',{wood:20,stone:12,copper:4},()=>s.wing=true);
       }
-      if(room==='SHED')for(const key of ['wood','stone','copper','crystal']){
+      if(room==='SHED')for(const key of ['wood','stone',...this.metals(),'crystal']){
         line(key+' in storage · '+(s.storage[key]||0),'div');
         btn('Store all',()=>{s.storage[key]=(s.storage[key]||0)+b[key];b[key]=0;finish('Stored.');},!b[key]);
         btn('Withdraw',()=>{b[key]+=s.storage[key];s.storage[key]=0;finish('Collected.');},!s.storage[key]);
       }
     }
     if(page==='Mines'){
-      const floor=s.depth+1,cost=Math.max(2,6-this.level('Mining'));
+      const floor=s.depth+1,cost=Math.max(3,7-this.level('Mining'));
       line(['Fern Hollow','Copper Run','Glass Grotto'][Math.floor(s.depth/4)%3]+' · Floor '+floor,'h2');
+      const seam=this.seam();
+      line(seam.key+' • '+(seam.wait?'next vein in '+seam.wait+' floors':this.guardian()?'guarded by '+this.guardian().name:'available here'));
+      line('Copper 1 · Iron 12 · Silver 28 · Cobalt 50 · Adamantite 80. Forge each tool set in Craft to unlock the next metal. Creek bypasses enemies.');
+      if(seam.tier>0){
+        line('Old shafts · revisit a cleared layer without advancing. Each trip costs 16 energy.');
+        for(const key of this.metals().slice(0,seam.tier))btn('Recover 1 '+key,()=>{
+          if(this.energy<16)return;
+          this.energy-=16;b[key]++;finish('Recovered 1 '+key);
+        },this.energy<16);
+      }
       line('The mine lift saves every floor. Pick a tunnel to break through. Keep every find, even when you leave. Crystal seams open every third floor.');
       if(!this.insideHome)btn('Ride lift • explore on foot',()=>{d.close();this.enterHome('MINE LIFT');});
       if(room==='MINE LIFT'){line('Close the journal and approach a tunnel. Click it to descend. F returns you to the surface.');return;}
@@ -681,6 +852,7 @@ class WorldScene extends Phaser.Scene {
       const route=(name,energy,loot)=>{
         const str=Object.entries(loot).map(([k,n])=>n+' '+k).join(', ');
         const door=btn(name+' · '+energy+' energy · '+str,()=>{
+          if(this.enterVein(energy,loot))return;
           this.dig(energy,loot);finish('Lift saved • '+str);
         },this.energy<energy);
         door.style.cssText+=';border-radius:44px 44px 4px 4px;max-width:31%;font-size:12px;padding:12px 6px';map.append(door);
@@ -719,7 +891,7 @@ class WorldScene extends Phaser.Scene {
         btn('Buy '+key+' · '+price+' G',()=>{this.money-=price;b[seed]++;finish('Packet delivered.');},this.money<price);
         btn(key+' × '+b[seed]+(s.seed===key?' ✓':' • select'),()=>{s.seed=key;finish('Selected '+key);},s.seed===key);line('','div');
       }
-      for(const [key,price] of Object.entries({carrot:21,turnip:26,fish:16,crystal:30,copper:7})){
+      for(const [key,price] of Object.entries({carrot:21,turnip:26,fish:16,crystal:30,copper:7,iron:16,silver:32,cobalt:55,adamantite:95})){
         btn('Sell '+b[key]+' '+key+' · '+price*b[key]+' G',()=>{this.money+=price*b[key];b[key]=0;finish('Sold.');},!b[key]);
       }
     }
@@ -844,11 +1016,11 @@ class WorldScene extends Phaser.Scene {
   initFarm(){
     this.resources=new Map();this.plotViews=new Map();this.damage=new Map();
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
-    this.story={tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},...save.story};this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
+    this.story={rank:0,tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},...save.story};this.damage=new Map(save.damage||[]);this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
     this.money=Math.max(0,Number(save.money)||0);this.sellItems={4:{key:'seeds',name:'Radish seeds',price:3},6:{key:'wood',name:'Wood',price:2},7:{key:'stone',name:'Stone',price:3},8:{key:'radish',name:'Radish',price:15},
       9:{key:'carrot',name:'Carrot',price:21},10:{key:'turnip',name:'Turnip',price:26},
       11:{key:'carrotSeed',name:'Carrot seeds',price:6},12:{key:'turnipSeed',name:'Turnip seeds',price:8}};
-    this.shipped=Object.fromEntries(Object.values(this.sellItems).map(item=>[item.key,Math.max(0,Number(save.shipped?.[item.key])||0)]));this.pendingReport=save.pendingReport||null;this.bag={fish:0,copper:0,crystal:0,torch:0,carrot:0,turnip:0,carrotSeed:0,turnipSeed:0,seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
+    this.shipped=Object.fromEntries(Object.values(this.sellItems).map(item=>[item.key,Math.max(0,Number(save.shipped?.[item.key])||0)]));this.pendingReport=save.pendingReport||null;this.bag={iron:0,silver:0,cobalt:0,adamantite:0,fish:0,copper:0,crystal:0,torch:0,carrot:0,turnip:0,carrotSeed:0,turnipSeed:0,seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
     for(const id of [9,10]){
       if(this.inventoryLayout.includes(id))continue;
       const slot=this.inventoryLayout.indexOf(null,9);
@@ -856,7 +1028,7 @@ class WorldScene extends Phaser.Scene {
     }
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
-  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({story:this.story,removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
+  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({damage:[...this.damage],story:this.story,removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px Silkscreen, monospace;text-align:center;';
@@ -997,7 +1169,7 @@ class WorldScene extends Phaser.Scene {
     if(!r){
       if(this.terrain(x,y)!=='farm')return this.notice('Choose a farm tile.');
       if(x>=45&&x<=51&&y>=28&&y<=32)return this.notice('Keep the farmhouse clear.');
-      if(this.story.tiles[key])return this.notice('Lift decoration in Craft.');if(tool===2&&p)return this.notice('Already tilled.');
+      if(this.inShed(x,y))return this.notice('Keep the shed clear.');if(this.story.tiles[key])return this.notice('Lift decoration in Craft.');if(tool===2&&p)return this.notice('Already tilled.');
       if(tool===3&&(!p||p.wet))return this.notice(p?'Already watered.':'Till the soil first.');
       if(tool===4&&(!p||p.crop||!this.bag[this.seedKey()]))return this.notice(!this.bag[this.seedKey()]?'No seeds left.':'Choose empty tilled soil.');
       if(tool<2)return this.notice('Nothing to clear here.');
@@ -1008,8 +1180,8 @@ class WorldScene extends Phaser.Scene {
 
     if(r){
       if((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
-      this.energy-=cost;r.hp--;this.damage.set(key,r.hp);
-      if(r.hp>0){this.saveFarm();this.refreshFarmUI();this.tweens.add({targets:r.sprite,angle:3,duration:65,yoyo:true,repeat:1,onComplete:()=>{if(r.sprite.scene)r.sprite.setAngle(0);}});this.notice(r.kind==='tree'?'Chop! '+r.hp+' hits left':'Crack! '+r.hp+' hits left');return;}
+      this.energy-=cost;r.hp-=[1,2,3,4,6,8][this.story.rank];this.damage.set(key,r.hp);
+      if(r.hp>0){this.saveFarm();this.refreshFarmUI();this.tweens.add({targets:r.sprite,angle:3,duration:65,yoyo:true,repeat:1,onComplete:()=>{if(r.sprite.scene)r.sprite.setAngle(0);}});this.notice(Math.ceil(r.hp/[1,2,3,4,6,8][this.story.rank])+' hits left');return;}
       this.removed.add(key);this.damage.delete(key);this.resources.delete(key);this.solidGroup.remove(r.body,false,false);r.body.destroy();r.sprite.destroy();
       const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5+Math.min(4,this.level('Forestry')-1):3;this.gain(r.kind==='tree'?'Forestry':'Mining');this.bag[item]+=amount;this.notice('+'+amount+' '+item);this.floatReward(hitX,hitY,'+'+amount+' '+item);
     }else if(this.terrain(x,y)!=='farm'){return this.notice('Choose a farm tile.');}
@@ -1020,6 +1192,7 @@ class WorldScene extends Phaser.Scene {
     else if(tool===5){if(!p?.crop||p.age<3)return this.notice('Not ready to harvest.');const kind=this.harvest(p);this.notice('Harvested '+kind);}
     else return this.notice('Nothing to clear here.');
     if(!r)this.energy-=cost;
+    if(tool===2||tool===3)this.toolArea(x,y,tool);
     if(this.plots.has(key)){const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)for(const o of chunk)if(o.scene&&o.decoKey===key)o.destroy();}
     this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();
   }
