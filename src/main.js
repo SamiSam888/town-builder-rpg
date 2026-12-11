@@ -1,6 +1,48 @@
 import Phaser from 'phaser';
 import './style.css';
 
+/*! Pixelarticons 1.8.1 by Gerrit Halfmann, SVG paths for mine UI
+ * https://github.com/halfmage/pixelarticons
+ * https://registry.npmjs.org/pixelarticons/-/pixelarticons-1.8.1.tgz
+MIT License
+
+Copyright (c) 2019 Gerrit Halfmann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+const mineIcons = {
+  "heart": "M9 2H5v2H3v2H1v6h2v2h2v2h2v2h2v2h2v2h2v-2h2v-2h2v-2h2v-2h2v-2h2V6h-2V4h-2V2h-4v2h-2v2h-2V4H9V2zm0 2v2h2v2h2V6h2V4h4v2h2v6h-2v2h-2v2h-2v2h-2v2h-2v-2H9v-2H7v-2H5v-2H3V6h2V4h4z",
+  "shield": "M22 2H2v12h2V4h16v10h2V2zM6 14H4v2h2v-2zm0 2h2v2h2v2H8v-2H6v-2zm4 4v2h4v-2h2v-2h-2v2h-4zm10-6h-2v2h-2v2h2v-2h2v-2z",
+  "zap": "M12 1h2v8h8v4h-2v-2h-8V5h-2V3h2V1zM8 7V5h2v2H8zM6 9V7h2v2H6zm-2 2V9h2v2H4zm10 8v2h-2v2h-2v-8H2v-4h2v2h8v6h2zm2-2v2h-2v-2h2zm2-2v2h-2v-2h2zm0 0h2v-2h-2v2z",
+  "drop": "M13 2h-2v2H9v4H7v4H5v6h2v2h2v2h6v-2h2v-2h2v-6h-2V8h-2V4h-2V2zm0 2v4h2v4h2v6h-2v2H9v-2H7v-6h2V8h2V4h2z"
+};
+function markMineControl(el,key){
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  svg.style.cssText='width:24px;height:24px;vertical-align:middle;margin-right:4px';
+  path.setAttribute('fill','currentColor');path.setAttribute('d',mineIcons[key]);
+  svg.append(path);el.prepend(svg);
+}
+
 const TILE = 32;
 const WORLD_W = 192 * TILE;
 const WORLD_H = 112 * TILE;
@@ -213,8 +255,16 @@ class WorldScene extends Phaser.Scene {
       door.on('pointerdown',()=>{this.leaveHome();this.enterHome('STUDIO');});
     }
     if(room==='MINE LIFT'){
-      rect(0,5,438,254,0x35313c,10001);
-      label(0,-91,'Floor '+(this.story.depth+1)+' · Pick a tunnel');
+      const region=this.mineRegion();
+      this.tunnels=[];
+      rect(0,5,438,254,region.floor,10001);
+      for(const side of [-1,1])for(let i=0;i<9;i++){
+        const x=side*(195+(i*17+this.story.depth)%14),y=i*23-83;
+        rect(x,y,16,19,region.wall,10002);
+        rect(x,y-7,12,3,region.light,10003);
+      }
+      label(0,-91,region.name+' · Floor '+(this.story.depth+1));
+      label(0,112,'Approach + Space or click · F to leave');
       const routes=this.routes();
       for(let i=0;i<routes.length;i++){
         const [name,cost,loot]=routes[i],x=(i-(routes.length-1)/2)*134;
@@ -231,13 +281,16 @@ class WorldScene extends Phaser.Scene {
         label(x,-20,name+' · '+cost+' E');
         label(x,6,Object.entries(loot).map(([k,n])=>n+' '+k).join(' '));
         const arch=rect(x,-20,105,95,0xffffff,10005).setAlpha(.001).setInteractive({useHandCursor:true});
-        arch.on('pointerdown',()=>{
+        const choose=()=>{
+          if(this.inventoryPanel.style.display==='block'||!arch.scene)return;
           if(this.currentRoom!=='MINE LIFT'||!this.insideHome)return;
           if(Math.hypot(this.player.x+1000-x,this.player.y+1020)>105)return this.notice('Walk closer to the tunnel.');
           if(this.book.open||this.pendingReport)return;if(this.energy<cost)return this.notice('Rest at home first.');
           if(this.enterVein(cost,loot))return;
           this.dig(cost,loot);this.leaveHome();this.enterHome('MINE LIFT');
-        });
+        };
+        arch.on('pointerdown',choose);
+        this.tunnels.push({x,choose});
       }
       for(let i=0;i<24;i++)rect(-193+(i*97)%390,40+(i*41)%68,8,4,0x514956,10002);
     }else if(room==='STUDIO'){
@@ -673,13 +726,21 @@ class WorldScene extends Phaser.Scene {
     const name=['Cave bat','Moss slime','Quartz crab','Ember imp','Deep wisp'][tier];
     return {name,hp:3+tier*2,tier};
   }
+  mineRegion(){
+    return [
+      {name:'Fern Hollow',floor:0x203d36,wall:0x38614b,light:0x9aca76},
+      {name:'Copper Run',floor:0x493432,wall:0x865345,light:0xec995a},
+      {name:'Glass Grotto',floor:0x2c2b4a,wall:0x534678,light:0xb29df9}
+    ][Math.floor(this.story.depth/4)%3];
+  }
   routes(){
     const cost=Math.max(3,7-this.level('Mining'));
     const {key,tier,wait}=this.seam();
-    const list=[['Creek',cost,{stone:3}]];
+    const region=this.mineRegion().name;
+    const list=[['Creek',region==='Fern Hollow'?cost-1:cost,{stone:3}]];
     if(!wait)list.push([this.guardian()?'Guarded':'Vein',cost+4+tier*2,{[key]:1}]);
-    else list.push(['Rubble',cost+2,{stone:5}]);
-    if((this.story.depth+1)%3===0)list.push(['Geode',cost+2,{crystal:2}]);
+    else list.push(['Rubble',cost+2,{stone:region==='Copper Run'?7:5}]);
+    if((this.story.depth+1)%3===0)list.push(['Geode',cost+2,{crystal:region==='Glass Grotto'?3:2}]);
     return list;
   }
   enterVein(cost,loot){
@@ -768,11 +829,11 @@ class WorldScene extends Phaser.Scene {
     line(this.metals().map(k=>k+' '+b[k]).join(' · '),'div');
     if(page==='Battle'){
       const f=this.fight,heavy=(f.round+f.tier)%3===1;
-      line(f.name+' · '+f.hp+' HP','h2');
+      markMineControl(line(f.name+' · '+f.hp+' HP','h2'),'heart');
       line('Guarding '+Object.keys(f.loot)[0]+' · Reserve '+f.cost+' energy for mining. A finishing hit prevents retaliation.');
       if(note)line(note,'strong');
       line(heavy?'Charging! Guard to counter for 3. An unblocked charge costs '+(6+f.tier)+' energy.':'Quick swipe · 1 energy. Strike deals 2 damage. Guard blocks but only counters a charge.');
-      btn('Strike',()=>this.battleMove(false));btn('Guard',()=>this.battleMove(true));
+      markMineControl(btn('Strike',()=>this.battleMove(false)),'zap');markMineControl(btn('Guard',()=>this.battleMove(true)),'shield');
       btn('Retreat',()=>{this.fight=null;d.close();});
       return;
     }
@@ -793,7 +854,10 @@ class WorldScene extends Phaser.Scene {
     if(page==='Craft'){
       const next=this.metals()[s.rank];
       line('Tools · '+(this.metals()[s.rank-1]||'Starter')+' · '+['1×1','1×3','3×2','3×3','5×3','5×5'][s.rank]+' hoe and watering area','h3');
-      if(next)recipe('Forge '+next+' tool set',{[next]:[4,5,6,7,8][s.rank],wood:4,stone:5},()=>s.rank++);
+      if(next)recipe('Forge '+next+' tool set',{[next]:[4,5,6,7,8][s.rank],wood:4,stone:5},()=>{
+        s.rank++;
+        if(room==='MINE LIFT'){this.leaveHome();this.enterHome(room);}
+      });
       line('Upgrades improve all four tools together. Aim at the first tile facing down the row.');
       recipe('Make 3 torches',{wood:2,stone:1},()=>b.torch+=3);
       if(!s.rod)recipe('Willow rod',{wood:3},()=>s.rod=true);
@@ -834,7 +898,9 @@ class WorldScene extends Phaser.Scene {
     }
     if(page==='Mines'){
       const floor=s.depth+1,cost=Math.max(3,7-this.level('Mining'));
-      line(['Fern Hollow','Copper Run','Glass Grotto'][Math.floor(s.depth/4)%3]+' · Floor '+floor,'h2');
+      const region=this.mineRegion().name;
+      line(region+' · Floor '+floor,'h2');
+      line({'Fern Hollow':'Creek costs 1 less energy.','Copper Run':'Rubble gives 2 extra stone.','Glass Grotto':'Geodes give 1 extra crystal.'}[region]);
       const seam=this.seam();
       line(seam.key+' • '+(seam.wait?'next vein in '+seam.wait+' floors':this.guardian()?'guarded by '+this.guardian().name:'available here'));
       line('Copper 1 · Iron 12 · Silver 28 · Cobalt 50 · Adamantite 80. Forge each tool set in Craft to unlock the next metal. Creek bypasses enemies.');
@@ -848,17 +914,18 @@ class WorldScene extends Phaser.Scene {
       line('The mine lift saves every floor. Pick a tunnel to break through. Keep every find, even when you leave. Crystal seams open every third floor.');
       if(!this.insideHome)btn('Ride lift • explore on foot',()=>{d.close();this.enterHome('MINE LIFT');});
       if(room==='MINE LIFT'){line('Close the journal and approach a tunnel. Click it to descend. F returns you to the surface.');return;}
-      const map=line('','div');map.style.cssText='display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(#171924,#463545);height:110px;border-radius:12px';
+      const map=line('','div');map.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));background:linear-gradient(#171924,#463545);padding:6px;border-radius:12px;border-radius:12px';
       const route=(name,energy,loot)=>{
         const str=Object.entries(loot).map(([k,n])=>n+' '+k).join(', ');
         const door=btn(name+' · '+energy+' energy · '+str,()=>{
           if(this.enterVein(energy,loot))return;
           this.dig(energy,loot);finish('Lift saved • '+str);
         },this.energy<energy);
-        door.style.cssText+=';border-radius:44px 44px 4px 4px;max-width:31%;font-size:12px;padding:12px 6px';map.append(door);
+        markMineControl(door,name==='Creek'?'drop':name==='Guarded'?'shield':'zap');
+        door.style.cssText+=';border-radius:10px;min-width:0;font-size:13px;padding:8px;overflow-wrap:anywhere';map.append(door);
       };
       for(const option of this.routes())route(...option);
-      if(this.energy<cost)line('Sleep at home to restore energy.');
+      if(this.energy<this.routes()[0][1])line('Sleep at home to restore energy.');
     }
     if(page==='Fish'){
       line('Bank fishing','h2');
@@ -1091,7 +1158,14 @@ class WorldScene extends Phaser.Scene {
     const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
     const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
     this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(inv.style.display==='none'){hideTip();if(this.shippingPanel)this.shippingPanel.style.display='none';}if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
-    this.input.keyboard.on('keydown-SPACE',()=>{if(inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useToolAtFacing();});
+    this.input.keyboard.on('keydown-SPACE',event=>{
+      if(this.insideHome&&this.currentRoom==='MINE LIFT'){
+        if(event.repeat||this.book.open||this.pendingReport)return;
+        const distance=t=>Math.abs(this.player.x+1000-t.x);
+        this.tunnels.reduce((a,b)=>distance(a)<=distance(b)?a:b).choose();
+        return;
+      }
+      if(inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useToolAtFacing();});
     this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useTool(p);});
     this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
     this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();this.dayShade.remove();this.clockLabel.remove();this.energyLabel.remove();this.moneyLabel.remove();this.shippingPanel?.remove();this.reportPanel?.remove();});this.refreshFarmUI();
