@@ -38,6 +38,7 @@ class WorldScene extends Phaser.Scene {
     this.streamChunks();
     this.createMinimap();
     this.createFarmUI();
+    this.createHome();
     this.tileCursor = this.add.graphics().setDepth(10000);
     this.input.on('pointermove', () => this.updateTileCursor());
     this.input.keyboard.on('keydown-G', () => { this.showGrid = !this.showGrid; this.gridGraphic.setVisible(this.showGrid); });
@@ -55,6 +56,20 @@ class WorldScene extends Phaser.Scene {
     });
   }
 
+  createHome(){
+    const host=document.getElementById('game'),room=document.createElement('div');
+    room.style.cssText='position:absolute;inset:0;z-index:12;background:#342c25;display:none;align-items:center;justify-content:center;color:#f4e2bb;font:16px monospace;';
+    const inner=document.createElement('div');inner.style.cssText='width:75%;max-width:440px;background:#69503a;border:6px solid #9d7951;padding:24px;text-align:center;box-shadow:0 8px 24px #0008;';
+    const heading=document.createElement('h2');heading.textContent='Your farmhouse';
+    const desc=document.createElement('p');desc.textContent='A quiet place to rest after a day on the farm.';
+    const sleep=document.createElement('button');sleep.textContent='Sleep until tomorrow';const exit=document.createElement('button');exit.textContent='Return outside';
+    for(const b of [sleep,exit])b.style.cssText='display:block;margin:12px auto;padding:12px;background:#e1c69a;color:#3e3025;border:2px solid #a88b61;font:14px monospace;cursor:pointer;';
+    sleep.onclick=()=>{this.nextDay();room.style.display='none';sleep.blur();};exit.onclick=()=>{room.style.display='none';exit.blur();};
+    inner.append(heading,desc,sleep,exit);room.append(inner);host.append(room);this.homePanel=room;
+    this.input.keyboard.on('keydown-F',()=>{if(room.style.display==='flex'){room.style.display='none';return;}if(Phaser.Math.Distance.Between(this.player.x,this.player.y,48*32,30*32+80)<115){room.style.display='flex';this.player.body.setVelocity(0,0);}else this.notice('Approach your farmhouse to enter.');});
+    this.add.text(48*32,30*32+82,'F · Enter home',{fontFamily:'monospace',fontSize:'12px',color:'#f4e2bb',backgroundColor:'#40372b',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9000);
+    this.events.once('shutdown',()=>room.remove());
+  }
   drawWorld() {
     // Create collision group before adding trees, buildings, and other obstacles.
     this.solidGroup = this.physics.add.staticGroup();
@@ -275,10 +290,10 @@ class WorldScene extends Phaser.Scene {
     this.resources=new Map();this.plotViews=new Map();this.damage=new Map();
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
     this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
-    this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.selected=0;
+    this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.energy=save.energy??100;this.selected=0;
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['✋','Harvest']];
   }
-  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,day:this.day}));}catch{}}
+  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,day:this.day,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px monospace;text-align:center;';
@@ -289,7 +304,8 @@ class WorldScene extends Phaser.Scene {
     this.slots=Array.from({length:9},(_,i)=>{const el=slot(i,true);bar.append(el);return el;});
     this.farmStatus=document.createElement('div');this.farmStatus.style.cssText='padding:4px;text-shadow:1px 1px #222;';
     this.farmNotice=document.createElement('div');this.farmNotice.style.cssText='min-height:14px;color:#ffe3a5;text-shadow:1px 1px #222;';
-    panel.append(this.farmNotice,bar,this.farmStatus);host.append(panel);
+    this.energyLabel=document.createElement('div');this.energyLabel.style.cssText='font:12px monospace;color:#fff4d5;background:#293c2c;border:2px solid #b5a57e;padding:4px;margin-bottom:4px;';this.energyFill=document.createElement('div');this.energyFill.style.cssText='height:7px;background:#82b85b;transition:width .2s;';this.energyText=document.createElement('div');this.energyLabel.append(this.energyText,this.energyFill);
+    panel.append(this.energyLabel,this.farmNotice,bar,this.farmStatus);host.append(panel);
     const inv=document.createElement('div');inv.style.cssText='position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:10;background:#c8b99d;border:4px solid #554735;box-shadow:0 8px 40px #0009;padding:14px;color:#382e24;font:bold 14px monospace;display:none;width:min(430px,85%);box-sizing:border-box;';
     const title=document.createElement('div');title.textContent='Inventory · E / Esc to close';title.style.marginBottom='10px';inv.append(title);
     const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(9,1fr);gap:3px;';
@@ -297,7 +313,7 @@ class WorldScene extends Phaser.Scene {
     const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
     const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
     this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
-    this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.selected<6)this.useTool(p);});
+    this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex'&&this.selected<6)this.useTool(p);});
     this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
     this.events.once('shutdown',()=>{panel.remove();inv.remove();});this.refreshFarmUI();
   }
@@ -305,6 +321,7 @@ class WorldScene extends Phaser.Scene {
     const counts=[null,null,null,null,this.bag.seeds,null,this.bag.wood,this.bag.stone,this.bag.radish];
     for(const group of [this.slots,this.inventoryHot])group.forEach((b,i)=>{b.count.textContent=counts[i]??'';b.style.borderColor=i===this.selected?'#fff4cd':'#81745e';b.style.background=i===this.selected?'#c9b88c':'#a6987f';});
     [6,7,8,4].forEach((id,i)=>{this.bagSlots[i].count.textContent=counts[id];});
+    this.energyText.textContent='Energy '+this.energy+' / 100';this.energyFill.style.width=this.energy+'%';
     this.farmStatus.textContent='Day '+this.day+' · '+this.itemNames[this.selected]+' · E: Inventory · N: Next day';
   }
   notice(s){this.farmNotice.textContent=s;}
@@ -326,9 +343,10 @@ class WorldScene extends Phaser.Scene {
     this.swingUntil=this.time.now+420;this.swingTool=tool;
     const dx=x*32+16-this.player.x,dy=y*32+16-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
     this.time.delayedCall(150,()=>this.toolEffect(x*32+16,y*32+16,tool));
+    const cost=[4,4,2,1,0,0][tool];if(this.energy<cost)return this.notice('Too tired. Return home to rest.');
     if(r){
       if((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
-      r.hp--;this.damage.set(key,r.hp);
+      this.energy-=cost;this.saveFarm();this.refreshFarmUI();r.hp--;this.damage.set(key,r.hp);
       if(r.hp>0){this.notice(r.kind==='tree'?'Chop! '+r.hp+' hits left':'Crack! '+r.hp+' hits left');return;}
       this.removed.add(key);this.damage.delete(key);this.resources.delete(key);this.solidGroup.remove(r.body,false,false);r.body.destroy();r.sprite.destroy();
       const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5:3;this.bag[item]+=amount;this.notice('+'+amount+' '+item);
@@ -339,6 +357,7 @@ class WorldScene extends Phaser.Scene {
     else if(tool===3){if(!p)return this.notice('Till the soil first.');p.wet=true;this.notice('Watered.');}
     else if(tool===5){if(!p?.crop||p.age<3)return this.notice('Not ready to harvest.');p.crop=false;p.age=0;this.bag.radish++;this.bag.seeds++;this.notice('+1 radish, +1 seed');}
     else return this.notice('Nothing to clear here.');
+    if(!r)this.energy-=cost;
     if(this.plots.has(key)){const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)for(const o of chunk)if(o.scene&&o.decoKey===key)o.destroy();}
     this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();
   }
@@ -350,7 +369,7 @@ class WorldScene extends Phaser.Scene {
     g.setPosition(x,y);this.tweens.add({targets:g,alpha:0,scale:1.6,duration:260,onComplete:()=>g.destroy()});
   }
   nextDay(){
-    this.day++;for(const [key,p] of this.plots){if(p.crop&&p.wet)p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
+    this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&p.wet)p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
     this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Water your crops!');
   }
 
@@ -434,7 +453,7 @@ class WorldScene extends Phaser.Scene {
     if (this.keys.W.isDown || this.keys.UP.isDown) vy -= speed;
     if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += speed;
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
-    if(this.inventoryPanel?.style.display==='block'){vx=0;vy=0;}
+    if(this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'){vx=0;vy=0;}
     body.setVelocity(vx, vy);
     this.animatePlayer(vx,vy);
     this.player.setDepth(this.player.y+22);
