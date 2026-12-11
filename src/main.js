@@ -87,7 +87,7 @@ class WorldScene extends Phaser.Scene {
       if(Phaser.Math.Distance.Between(this.player.x,this.player.y,48*32,30*32+80)<115)this.enterHome();
       else this.notice('Approach your farmhouse to enter.');
     });
-    this.add.text(48*32,30*32+82,'F · Enter home',{fontFamily:'Pixelify Sans, monospace',fontSize:'12px',color:'#f4e2bb',backgroundColor:'#40372b',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9000);
+    this.add.text(48*32,30*32+82,'F · Enter home',{fontFamily:'Silkscreen, monospace',fontSize:'12px',color:'#f4e2bb',backgroundColor:'#40372b',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9000);
   }
   enterHome(){
     if(this.insideHome)return;
@@ -103,7 +103,7 @@ class WorldScene extends Phaser.Scene {
       this.homeObjects.push(o);return o;
     };
     const label=(x,y,t)=>{
-      const o=this.add.text(x-1000,y-1000,t,{fontFamily:'Pixelify Sans, monospace',fontSize:'12px',color:'#f7e4bd',backgroundColor:'#493529',padding:{x:4,y:3}}).setOrigin(.5).setDepth(10004);
+      const o=this.add.text(x-1000,y-1000,t,{fontFamily:'Silkscreen, monospace',fontSize:'12px',color:'#f7e4bd',backgroundColor:'#493529',padding:{x:4,y:3}}).setOrigin(.5).setDepth(10004);
       this.homeObjects.push(o);return o;
     };
     const block=(x,y,w,h)=>{
@@ -144,7 +144,7 @@ class WorldScene extends Phaser.Scene {
     this.sleeping=true;this.player.body.setVelocity(0,0);
     this.player.body.reset(-1100,-1045);
     this.player.setVisible(false);
-    const z=this.add.text(-1145,-1090,'Z z z',{fontFamily:'Pixelify Sans, monospace',fontSize:'20px',color:'#fff3cf'}).setDepth(10006);
+    const z=this.add.text(-1145,-1090,'Z z z',{fontFamily:'Silkscreen, monospace',fontSize:'20px',color:'#fff3cf'}).setDepth(10006);
     const camera=this.cameras.main;
     this.time.delayedCall(550,()=>{
       camera.fadeOut(350);
@@ -344,7 +344,7 @@ class WorldScene extends Phaser.Scene {
     host.style.position='relative';
     const panel=document.createElement('div');panel.style.cssText='position:absolute;right:12px;top:12px;width:192px;max-width:32%;z-index:5;background:#17281e;border:2px solid #b5a67b;padding:5px;box-shadow:0 3px 12px #0007;pointer-events:none;';
     const canvas=document.createElement('canvas');canvas.width=192;canvas.height=112;canvas.style.cssText='display:block;width:100%;image-rendering:pixelated;';
-    const label=document.createElement('div');label.textContent='HEARTHWOOD · M: MAP';label.style.cssText='font:10px Pixelify Sans, monospace;color:#e6d6ae;text-align:center;padding:4px 0 0;';
+    const label=document.createElement('div');label.textContent='HEARTHWOOD · M: MAP';label.style.cssText='font:10px Silkscreen, monospace;color:#e6d6ae;text-align:center;padding:4px 0 0;';
     panel.append(canvas,label);host.appendChild(panel);
     const source=this.textures.get('regional-map').getSourceImage(),ctx=canvas.getContext('2d');
     this.refreshMap=()=>{ctx.drawImage(source,0,0);ctx.fillStyle='#fff1ad';ctx.fillRect(this.player.x/32-2,this.player.y/32-2,4,4);};
@@ -368,19 +368,19 @@ class WorldScene extends Phaser.Scene {
     this.resources=new Map();this.plotViews=new Map();this.damage=new Map();
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
     this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
-    this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
+    this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
-  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,inventoryLayout:this.inventoryLayout,day:this.day,energy:this.energy}));}catch{}}
+  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
-    const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px Pixelify Sans, monospace;text-align:center;';
+    const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px Silkscreen, monospace;text-align:center;';
     const bar=document.createElement('div');bar.style.cssText='display:grid;grid-template-columns:repeat(9,minmax(25px,44px));gap:2px;background:#453b30;padding:5px;border:2px solid #b9a582;border-radius:6px;';
     this.itemNames=['Axe','Pickaxe','Hoe','Watering can','Radish seeds','Empty','Wood','Stone','Radish'];
     this.itemIcons=Array.from({length:9},(_,i)=>{const src=this.textures.get(i<6?'held-'+i:['item-wood','item-stone','item-radish'][i-6]).getSourceImage();const cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);return cv.toDataURL();});
 
     const tooltip=document.createElement('div');
-    tooltip.style.cssText='position:fixed;z-index:10001;pointer-events:none;display:none;max-width:220px;background:#392d24;color:#fff0ce;border:2px solid #c9aa77;padding:8px 10px;box-shadow:0 4px 12px #0006;font:12px Pixelify Sans, monospace;';
+    tooltip.style.cssText='position:fixed;z-index:10001;pointer-events:none;display:none;max-width:220px;background:#392d24;color:#fff0ce;border:2px solid #c9aa77;padding:8px 10px;box-shadow:0 4px 12px #0006;font:12px Silkscreen, monospace;';
     document.body.append(tooltip);
     const descriptions=['Chop trees for wood.','Break rocks for stone.','Till soil for planting.','Water tilled soil and crops.','Plant in empty tilled soil.','','Material gathered from trees.','Material gathered from rocks.','A harvested crop.'];
     const hideTip=()=>{tooltip.style.display='none';};
@@ -398,8 +398,8 @@ class WorldScene extends Phaser.Scene {
       const index=hot?i:i+9;el.dataset.inventorySlot=index;
       el.style.cssText='position:relative;aspect-ratio:1;width:100%;min-width:0;padding:2px;border-radius:3px;border:2px solid #81745e;background:#a6987f;color:white;cursor:pointer;touch-action:none;';
       const img=document.createElement('img');img.style.cssText='width:85%;height:85%;object-fit:contain;image-rendering:pixelated;pointer-events:none;';el.append(img);el.icon=img;
-      const count=document.createElement('span');count.style.cssText='position:absolute;bottom:1px;right:3px;font:bold 12px Pixelify Sans, monospace;text-shadow:1px 1px #201b17;pointer-events:none;';el.append(count);el.count=count;
-      if(hot){const n=document.createElement('span');n.textContent=i+1;n.style.cssText='position:absolute;top:1px;left:3px;font:10px Pixelify Sans, monospace;pointer-events:none;';el.append(n);}
+      const count=document.createElement('span');count.style.cssText='position:absolute;bottom:1px;right:3px;font:bold 12px Silkscreen, monospace;text-shadow:1px 1px #201b17;pointer-events:none;';el.append(count);el.count=count;
+      if(hot){const n=document.createElement('span');n.textContent=i+1;n.style.cssText='position:absolute;top:1px;left:3px;font:10px Silkscreen, monospace;pointer-events:none;';el.append(n);}
       el.addEventListener('pointerenter',e=>showTip(el,e));el.addEventListener('pointermove',e=>showTip(el,e));el.addEventListener('pointerleave',hideTip);
       el.addEventListener('pointerdown',e=>{
         hideTip();
@@ -415,9 +415,16 @@ class WorldScene extends Phaser.Scene {
     this.slots=Array.from({length:9},(_,i)=>{const el=slot(i,true);bar.append(el);return el;});
     this.farmStatus=document.createElement('div');this.farmStatus.style.cssText='padding:4px;text-shadow:1px 1px #222;';
     this.farmNotice=document.createElement('div');this.farmNotice.style.cssText='min-height:14px;color:#ffe3a5;text-shadow:1px 1px #222;';
-    this.energyLabel=document.createElement('div');this.energyLabel.style.cssText='font:11px Pixelify Sans, monospace;color:#fff4d5;background:#24392d;border:1px solid #b5a57e;border-radius:5px;padding:5px 8px;margin-bottom:5px;';this.energyFill=document.createElement('div');this.energyFill.style.cssText='height:7px;background:#82b85b;transition:width .2s;';this.energyText=document.createElement('div');this.energyLabel.append(this.energyText,this.energyFill);
-    panel.append(this.energyLabel,this.farmNotice,bar,this.farmStatus);host.append(panel);
-    const inv=document.createElement('div');inv.style.cssText='position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:10;background:#c8b99d;border:4px solid #554735;box-shadow:0 8px 40px #0009;padding:14px;color:#382e24;font:bold 14px Pixelify Sans, monospace;display:none;width:min(430px,85%);box-sizing:border-box;';
+    this.energyLabel=document.createElement('div');this.energyLabel.className='energy-side';
+    this.energyText=document.createElement('div');
+    const track=document.createElement('div');track.className='energy-track';
+    this.energyFill=document.createElement('div');this.energyFill.className='energy-fill';track.append(this.energyFill);
+    this.energyLabel.append(track,this.energyText);
+    this.clockLabel=document.createElement('div');this.clockLabel.className='game-clock';
+    this.dayShade=document.createElement('div');this.dayShade.className='day-shade';
+    panel.append(this.farmNotice,bar,this.farmStatus);host.append(this.dayShade,this.clockLabel,this.energyLabel,panel);
+    this.updateDayCycle(0);
+    const inv=document.createElement('div');inv.style.cssText='position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:10;background:#c8b99d;border:4px solid #554735;box-shadow:0 8px 40px #0009;padding:14px;color:#382e24;font:bold 14px Silkscreen, monospace;display:none;width:min(430px,85%);box-sizing:border-box;';
     const title=document.createElement('div');title.textContent='Inventory · E / Esc to close';title.style.marginBottom='10px';inv.append(title);
     const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(9,1fr);gap:3px;';
     this.bagSlots=Array.from({length:27},(_,i)=>{const el=slot(i,false);grid.append(el);return el;});inv.append(grid);
@@ -427,7 +434,7 @@ class WorldScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-SPACE',()=>{if(inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useToolAtFacing();});
     this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useTool(p);});
     this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
-    this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();});this.refreshFarmUI();
+    this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();this.dayShade.remove();this.clockLabel.remove();this.energyLabel.remove();});this.refreshFarmUI();
   }
   refreshFarmUI(){
     const counts=[null,null,null,null,this.bag.seeds,null,this.bag.wood,this.bag.stone,this.bag.radish];
@@ -437,7 +444,7 @@ class WorldScene extends Phaser.Scene {
       b.setAttribute('aria-label',id==null?'Empty':this.itemNames[id]);b.count.textContent=id==null?'':counts[id]??'';
       b.style.borderColor=index===this.selected?'#fff4cd':'#81745e';b.style.background=index===this.selected?'#c9b88c':'#a6987f';
     });
-    this.energyText.textContent='Energy '+this.energy+' / 100';this.energyFill.style.width=Math.max(0,this.energy)+'%';
+    this.energyText.textContent=this.energy+' / 100';this.energyFill.style.height=Math.max(0,this.energy)+'%';this.energyFill.style.background=this.energy<20?'#d46b4c':this.energy<45?'#d4b65c':'#82b85b';
     this.farmStatus.textContent='Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · N: Next day';
     const chapter=document.querySelector('.chapter');
     if(chapter)chapter.innerHTML='DAY '+this.day+' <span>·</span> EARLY SPRING';
@@ -518,7 +525,7 @@ class WorldScene extends Phaser.Scene {
     this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();
   }
   floatReward(x,y,label){
-    const t=this.add.text(x,y-18,label,{fontFamily:'Pixelify Sans, monospace',fontSize:'12px',color:'#fff0b8',stroke:'#25352a',strokeThickness:3}).setOrigin(.5).setDepth(11001);
+    const t=this.add.text(x,y-18,label,{fontFamily:'Silkscreen, monospace',fontSize:'12px',color:'#fff0b8',stroke:'#25352a',strokeThickness:3}).setOrigin(.5).setDepth(11001);
     this.tweens.add({targets:t,y:y-52,alpha:0,duration:900,ease:'Quad.easeOut',onComplete:()=>t.destroy()});
   }
   toolEffect(x,y,tool){
@@ -528,8 +535,8 @@ class WorldScene extends Phaser.Scene {
     for(let i=0;i<6;i++){g.fillStyle(color);g.fillRect(Math.cos(i*1.05)*13,Math.sin(i*1.05)*13,3,3);}
     g.setPosition(x,y);this.tweens.add({targets:g,alpha:0,scale:1.6,duration:260,onComplete:()=>g.destroy()});
   }
-  nextDay(){
-    this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&p.wet)p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
+  nextDay(rest=true){
+    this.dayMinute=rest?360:0;if(rest)this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&p.wet)p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
     this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Water your crops!');
   }
 
@@ -592,7 +599,7 @@ class WorldScene extends Phaser.Scene {
 
   addWorldLabels() {
     for(const [x,y,label] of [[20,12,'NORTHRIDGE MOUNTAINS'],[48,24,'YOUR FARM'],[27,79,'WILLOW WOODS'],[122,34,'LAKESIDE DOCKS'],[148,69,'HEARTHWOOD']]){
-      this.add.text(x*32,y*32,label,{fontFamily:'Pixelify Sans',fontSize:'15px',color:'#f0dfb4',backgroundColor:'#26372d',padding:{x:8,y:5}}).setOrigin(.5).setDepth(9000);
+      this.add.text(x*32,y*32,label,{fontFamily:'Silkscreen',fontSize:'15px',color:'#f0dfb4',backgroundColor:'#26372d',padding:{x:8,y:5}}).setOrigin(.5).setDepth(9000);
     }
   }
 
@@ -625,7 +632,26 @@ class WorldScene extends Phaser.Scene {
       d.setAngle(d.swayAngle*wave).setScale(1,1-d.swayY*wave);
     }
   }
+  updateDayCycle(delta){
+    if(!this.clockLabel)return;
+    if(!this.sleeping&&this.inventoryPanel?.style.display!=='block'){
+      this.dayMinute+=Math.min(delta,100)*1440/1200000;
+      if(this.dayMinute>=1440)this.nextDay(false);
+    }
+    const m=this.dayMinute,h=Math.floor(m/60),minute=Math.floor(m%60/5)*5;
+    const stamp=(h%12||12)+':'+String(minute).padStart(2,'0')+' '+(h<12?'AM':'PM');
+    const phase=h<5||h>=20?'Night':h<8?'Dawn':h<17?'Daylight':'Dusk';
+    const label='DAY '+this.day+' · '+stamp+' · '+phase;
+    if(this.clockLabel.textContent!==label)this.clockLabel.textContent=label;
+    const stops=[[0,24,34,79,.58],[300,24,34,79,.58],[360,224,139,75,.23],[480,255,235,180,0],[960,255,235,180,0],[1080,217,112,55,.25],[1200,24,34,79,.58],[1440,24,34,79,.58]];
+    let i=0;while(i<stops.length-2&&m>stops[i+1][0])i++;
+    const a=stops[i],b=stops[i+1],t=(m-a[0])/(b[0]-a[0]);
+    const v=a.slice(1).map((n,j)=>n+(b[j+1]-n)*t);
+    this.dayShade.style.backgroundColor='rgba('+v.slice(0,3).map(Math.round).join(',')+','+(v[3]*(this.insideHome ? .35 : 1))+')';
+    if(delta&&this.time.now>(this.nextClockSave||0)){this.nextClockSave=this.time.now+15000;this.saveFarm();}
+  }
   update() {
+    this.updateDayCycle(this.game.loop.delta);
     const body = this.player.body;
     if(this.sleeping){body.setVelocity(0,0);return;}
     const running=this.keys.SHIFT.isDown;
@@ -682,7 +708,7 @@ function showStartupError(title, detail) {
   if (!panel) {
     panel = document.createElement('pre');
     panel.id = 'startup-error';
-    panel.style.cssText = 'position:relative;z-index:20;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px;padding:14px;background:#321f1c;color:#ffe4d6;border:1px solid #b96b52;border-radius:8px;font:12px/1.5 Pixelify Sans, monospace;max-height:260px;overflow:auto;';
+    panel.style.cssText = 'position:relative;z-index:20;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px;padding:14px;background:#321f1c;color:#ffe4d6;border:1px solid #b96b52;border-radius:8px;font:12px/1.5 Silkscreen, monospace;max-height:260px;overflow:auto;';
     document.querySelector('#game-shell')?.appendChild(panel);
   }
   panel.textContent = title + '\\n' + String(detail || 'No additional details');
@@ -697,7 +723,7 @@ window.addEventListener('unhandledrejection', (event) => {
 
 async function bootGame(){
 try {
-  await Promise.race([document.fonts.load('16px "Pixelify Sans"').catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1800))]);
+  await Promise.race([document.fonts.load('16px "Silkscreen"').catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1800))]);
   const game = new Phaser.Game(config);
   game.events.once('ready', () => {
     document.getElementById('boot-status')?.remove();
