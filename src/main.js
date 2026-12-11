@@ -15,7 +15,7 @@ class WorldScene extends Phaser.Scene {
     this.load.spritesheet('pixel-tools',pixel['../Pixel Farm_Assets/PixelFarm_Tool Animation-Sheet.png'],{frameWidth:48,frameHeight:48});
     const uploads=import.meta.glob('../pixil-frame-0 - 2026-12-11T094304.286.png',{eager:true,query:'?url',import:'default'});
     const characterSheets=import.meta.glob('../*.webp',{eager:true,query:'?url',import:'default'});
-    this.load.spritesheet('farmer-new',characterSheets['../104d8be5-e232-4577-bd4a-d89b2fa51d99.webp'],{frameWidth:64,frameHeight:108});
+    this.load.spritesheet('farmer-new',characterSheets['../104d8be5-e232-4577-bd4a-d89b2fa51d99.webp'],{frameWidth:72,frameHeight:108});
     this.load.image('farm-tree-new',uploads['../pixil-frame-0 - 2026-12-11T094304.286.png']);
     const files=import.meta.glob(['../Cozy_Lands_Basic_v1.25/**/*.png'],{eager:true,query:'?url',import:'default'});
     const art={"radish-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_01.png","radish-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_02.png","radish-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_03.png","radish-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_04.png","held-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/axe.png","held-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/pickaxe.png","held-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/hoe.png","held-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/kettle.png","held-4":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Seeds/radish.png","item-wood":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/wood.png","item-stone":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/stone.png","item-radish":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/radish.png","house-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_01.png","house-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_02.png","trees":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/tree.png","rocks":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Mineral/stone.png","flower":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/flower_b.png","grass-a":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_a.png","grass-b":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_b.png","grass-c":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_c.png","ground-grass":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Grass/grass01.png","ground-soil":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Soil/soil.png","ground-water":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Water/water.png"};
@@ -434,24 +434,24 @@ class WorldScene extends Phaser.Scene {
   }
 
   makeCharacterAnimations(){
-    const frame=(row,column)=>row*18+column;
+    const frame=(row,column)=>row*16+column;
     const sequence=(row,columns)=>columns.map(column=>frame(row,column));
     const definitions={
-      'farmer-walk-down':{frames:sequence(1,[0,1]),rate:6,repeat:-1},
-      'farmer-walk-right':{frames:sequence(1,[2,3,4,5,6,7]),rate:8,repeat:-1},
-      'farmer-walk-left':{frames:sequence(1,[9,10,11,12,13]),rate:8,repeat:-1},
-      'farmer-walk-up':{frames:sequence(1,[8,14,16,17]),rate:6,repeat:-1},
-      'farmer-run-down':{frames:sequence(2,[0]),rate:10,repeat:-1},
-      'farmer-run-right':{frames:sequence(2,[1,2,3,4,5,6,7]),rate:12,repeat:-1},
-      'farmer-run-left':{frames:sequence(2,[8,9,10,11,12,13]),rate:12,repeat:-1},
-      'farmer-run-up':{frames:sequence(2,[14,16,17]),rate:10,repeat:-1},
-      'farmer-axe':{frames:sequence(4,[1,2,3]),rate:10},
-      'farmer-pickaxe':{frames:sequence(5,[1,2,3,4]),rate:10},
-      'farmer-hoe':{frames:sequence(5,[4,5,6,7]),rate:10},
+      'farmer-walk-down':{frames:sequence(1,[0,1,2]),rate:8,repeat:-1},
+      'farmer-walk-right':{frames:sequence(1,[3,4,5,6]),rate:8,repeat:-1},
+      'farmer-walk-left':{frames:sequence(1,[8,9,10,11]),rate:8,repeat:-1},
+      'farmer-walk-up':{frames:sequence(1,[12,13,14]),rate:8,repeat:-1},
+      'farmer-run-down':{frames:sequence(2,[0,1,2,3,4]),rate:12,repeat:-1},
+      'farmer-run-right':{frames:sequence(2,[5,6,7]),rate:12,repeat:-1},
+      'farmer-run-left':{frames:sequence(2,[8,9,10,11]),rate:12,repeat:-1},
+      'farmer-run-up':{frames:sequence(2,[12,13,14,15]),rate:12,repeat:-1},
+      'farmer-axe':{frames:sequence(4,[1,2]),rate:10},
+      'farmer-pickaxe':{frames:sequence(5,[1,2,3]),rate:10},
+      'farmer-hoe':{frames:sequence(5,[5,6,7]),rate:10},
       'farmer-sword':{frames:sequence(6,[1,2]),rate:5},
       'farmer-water':{frames:sequence(7,[1,2,3]),rate:8},
-      'farmer-plant':{frames:sequence(7,[9,10,11,12]),rate:10},
-      'farmer-harvest':{frames:sequence(7,[9,10,11,12,13]),rate:12},
+      'farmer-plant':{frames:sequence(7,[8,9,10,11]),rate:10},
+      'farmer-harvest':{frames:sequence(7,[8,9,10,11]),rate:12},
       'farmer-carry':{frames:sequence(3,[4,5,6,7]),rate:8,repeat:-1}
     };
     for(const [key,animation] of Object.entries(definitions)){
@@ -492,7 +492,7 @@ class WorldScene extends Phaser.Scene {
         3:'farmer-water',4:'farmer-plant',sword:'farmer-sword'
       })[this.swingTool]||null;
     }else if(this.sitting){
-      const idleFrame=down?54:up?57:this.facing==='left'?56:55;
+      const idleFrame=down?48:up?51:this.facing==='left'?50:49;
       this.playerArt.anims.stop();
       this.playerArt.setFrame(idleFrame);
       this.currentPlayerAnimation=null;
