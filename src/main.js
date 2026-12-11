@@ -32,8 +32,8 @@ class WorldScene extends Phaser.Scene {
     this.physics.add.existing(this.player);
     this.player.body.setSize(18, 15).setOffset(-9, 12);
     this.player.body.setCollideWorldBounds(true);
-    this.player.body.setMaxVelocity(270, 270);
-    this.player.body.setDrag(1400, 1400);
+    this.player.body.setMaxVelocity(230, 230);
+    this.player.body.setDrag(0.001, 0.001);
     this.player.body.setDamping(true);
 
     this.physics.add.collider(this.player, this.solidGroup);
@@ -432,7 +432,7 @@ class WorldScene extends Phaser.Scene {
     const picking=active&&this.picking,bend=picking?Math.sin(phase*Math.PI):0;
     const walkRate=this.keys.SHIFT.isDown||this.mobileKeys?.run?82:130;
     const walkFrame=moving?Math.floor(now/walkRate)%4:0;
-    const frame=row===2?8+(moving?1+(Math.floor(now/walkRate)%2):0):row*4+walkFrame;
+    const frame=row*4+walkFrame;
     const idleBob=!moving&&!active?Math.sin(now/520)*0.45:0;
     this.playerArt.setTexture('pixel-farmer',frame).setOrigin(.5,.875).setPosition(0,22+5*bend+idleBob).setScale(2,2-.25*bend).setFlipX(side<0);
     if(this.playerShadow){
@@ -468,6 +468,7 @@ class WorldScene extends Phaser.Scene {
     const body = this.player.body;
     const running=this.keys.SHIFT.isDown;
     const speed = running ? 230 : 150;
+    body.setMaxVelocity(speed,speed);
     let vx = 0, vy = 0;
     if (this.keys.A.isDown || this.keys.LEFT.isDown || this.mobileKeys?.left) vx -= speed;
     if (this.keys.D.isDown || this.keys.RIGHT.isDown || this.mobileKeys?.right) vx += speed;
