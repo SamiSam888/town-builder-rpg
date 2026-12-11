@@ -141,10 +141,10 @@ class WorldScene extends Phaser.Scene {
     g.lineStyle(2, 0x4a4034, 1);
     g.strokeRect(x - w/2 + 22, y - 18, 24, 25);
     g.strokeRect(x + w/2 - 46, y - 18, 24, 25);
-    this.solidGroup.add(this.add.zone(x, y + 5, w - 12, h - 28));
-    this.physics.world.enable(this.solidGroup.getLast(true));
-    this.solidGroup.getLast(true).body.setSize(w - 12, h - 28).setOffset(-(w - 12)/2, -(h - 28)/2);
-    this.solidGroup.getLast(true).body.updateFromGameObject();
+    const obstacle = this.add.zone(x, y + 5, w - 12, h - 28);
+    this.solidGroup.add(obstacle);
+    obstacle.body.setSize(w - 12, h - 28).setOffset(-(w - 12)/2, -(h - 28)/2);
+    obstacle.body.updateFromGameObject();
     this.add.text(x, y - h/2 - 38, label, {
       fontFamily: 'DM Mono, monospace', fontSize: '10px', color: '#f0e6c9',
       backgroundColor: '#26372ddd', padding: {x:7,y:5}, letterSpacing: 1
@@ -158,7 +158,6 @@ class WorldScene extends Phaser.Scene {
     g.fillRect(x - 14, y - 7, 28, 5);
     g.fillRect(x - 14, y + 3, 28, 5);
     const block = this.add.zone(x, y, 18, 20);
-    this.physics.add.existing(block, true);
     this.solidGroup.add(block);
   }
 
@@ -176,7 +175,6 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0x58754a, 1);
     g.fillCircle(x - 4, y - 29, 9);
     const trunk = this.add.zone(x, y + 9, 18, 18);
-    this.physics.add.existing(trunk, true);
     this.solidGroup.add(trunk);
   }
 
@@ -187,7 +185,6 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0x788477, 1);
     g.fillPoints([{x:x-8,y:y-4},{x:x+1,y:y-10},{x:x+7,y:y-3}], true);
     const rock = this.add.zone(x, y, 28, 20);
-    this.physics.add.existing(rock, true);
     this.solidGroup.add(rock);
   }
 
