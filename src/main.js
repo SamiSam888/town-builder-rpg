@@ -10,6 +10,11 @@ class WorldScene extends Phaser.Scene {
     super('World');
   }
 
+  preload(){
+    // Original PNG artwork from Cozy Lands Basic by Amo-QAQ (non-commercial).
+    const art={"radish-0":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAe0lEQVR4AeyRsQ2AIBRELxbuYHQDK53A3kkkrmLtAq7gFBZWjGDjChaYM8EQw6cxdJB8jiPcC/k/w8+VAED8HhR1ZUKDCv6A4XHqQJUgIqBvyoGhTWsKrH+Ms4mAdT/mNjfqWk5FpXdy71EE8AVDtuh9FQT4At+7BABuAAAA//92zN6vAAAABklEQVQDABy7HyHklYx4AAAAAElFTkSuQmCC","radish-1":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAxElEQVR4AdyQMQrCQBBFJxbp1UpiayUIigcQbARPYvAq1nZWXsHaWgSt4gkMot7AwshbGJhk1ypdFt7uzJ8/v9iW1DxNC+gN+4Viv0Y1XqtTe3+w3swE1MxLr9CzqHgB5yxzMxYw86IpbmiuUsAju0en3VvU3Jl+XI2m4DH7UgpggAHz5XiTwSgR6klcpOiAx+IFLMfJioV53pX2/imL+Ov86K6oXF7A4Zpv8bwkShV61aktXgBDzFXQQwQDQsZ/WgMCfgAAAP//svKN9AAAAAZJREFUAwD182khSA6AwgAAAABJRU5ErkJggg==","radish-2":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAABOUlEQVR4AeyTPUvDUBiFTwQ7uTr4sbjWRfsLdHJQcPI3iKGb4OB/cPMDFxEHxclBdHASnKSggsTJMSoa3JzqUPtc+0q4N9KhQ4emcJLcc877pPfSDqnHTwmQyjMoz4C/0aD8DsamJ1uIPfvqegYM1rfm/Lm/dQBgANHg7g/jkZkCAMHp4ZIoDk9lLLW9fq23JI3wAHJ3QftSCLj5/BLFdq5GkggQQ3is8U0BgDfxRoqr9RXrOSDe7UHmvo0FAYAACMXjkyuWqs1X3TbwyJzZuRQCOpmWHyqqHmWyQX+YXiGA/TY2FxRv/OpsZtwd6uLsxBpDeQUAK6WXjzK9Pn9rZ2RUd81o13KDBACCWqUV7z+lMp0334XwyfMKABf3L3sUPhTFvvAt5xkFAExK/4k8r0JAvtDtuf+AHwAAAP//rJ8OdAAAAAZJREFUAwB/4ZdBEsUM6AAAAABJRU5ErkJggg==","radish-3":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAABYElEQVR4AeyTsUtCURTGj0X9DUUuNRYEurXVIkGt0doWibQ0NjREYw4RtEVrcwnhUtQkYQ3xaiiajChpaxJE+V08l3vf06fg4PKEz3fuOd/3O3rRMRnylQBEkjtI7oC/Ud/fwfRCuqUiEFYsgODlxbocnayGc/YcC8D18PfPo6csgG0q3NRsp97fvZHvoJaiDssCGBBAhCdm68L2xyBgJPRUptF58wDF+4oJAWGuYWCF42WhjwAxRxbAR6yc14UQm7cLG/J0+4pHqClYsLl17X0dC8DgQgBlV+ZpG+jp3p2wAI9pdt48AD0MGHU7Pc70EWdXEYAOS1M5OXxLG5WXMuYSdeY+IwAu6ONgUeZyTSM194JEABr4LI8L0vP7S01L7+kB1jIzO0zDQTesHnzIA9DITrbyxWpVVFeNH1Exw+PKA5Sev84Y/koq303M1EONPAANDHHC4yoCcIeD1KMHtAEAAP//0eNFKwAAAAZJREFUAwDSDMFB4B90EQAAAABJRU5ErkJggg==","held-4":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAy0lEQVR4AayRoQoCURBFR/0KQQSD0SRWo9VoEeuCGPwAox9gEMFu0bbVaDUabSL4FaKchYHdN+NDcRcus2/m3vNm2ar8+ZQPmPfqr5jChQsbEFxuEokJTx5SADBYTLcUV97MALgdoydmIdkAns3Rx08Iw5wNgKZqfEoF6dmrUcDkIIKAoJ8Ax1kq7U4jExAvTC+6AQbVrj/U10J1AXo7zuvlLoO1H2ZuALXbPgu0kq6gWNgAVudHxfv/+R4egiqzAYaYNKjVAHTwbX0DAAD//xcYvIsAAAAGSURBVAMA0x9zId2Coz8AAAAASUVORK5CYII=","held-0":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA1klEQVR4nGNgoBAwEqPo48vr/2FsfnFNFD0sxGh2940Cs+1EBOCGwQxiIUazs6M9w4uXLxhkeP8wJFmbMTwVUgHLgQxhIUYzCEiISzBcfPmCQcDGm6EgMYUBJAdSw0TICyCbYQBkCAgjAyZ8mkF+1uf9g2KIh5cPQ2lpKcPOzcvA4cCEy/mtiVkMMsrCDAe378SpGaffy7wc/0/KDfkfrML738LM8P/hg3vAGMRGjlKCmj++vA7GII1kaWaAisMwyZqJAh8p0QwzAKSRLM2gzIQvo9AFAACUgrMmm451FwAAAABJRU5ErkJggg==","held-2":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA0ElEQVR4nGNgoAf4+PL6fxDGJsdCjGZ33yg4m19ck5FoAz5CNTs72oP5IDa6IUyENHd3dzPoqKoy/L58kSHKXBluCEED0IGMsjDDwe07wa5BNoSFAQ+wExFgWDB/DkNCYgqYH6LvCJeDGcKETSNIojUxC2zrhyNbGUpLSxlkVNWxWsKCTzPIyfOOnoLbCAoPGNi7/yB2m8u8HP9Pyg35H6zCixL3ILaFmSEcY6SLj3g0I6vBmqg+EqEZJ/hIiWaYASCNZGlmYGBgRNaEns7pAgA7Yqw1X6oHQwAAAABJRU5ErkJggg==","held-3":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA7UlEQVR4nGNgGPKAEZvgx5fX/2MT5xfXxFDPgqwBpADE9o9JZiBkMMwwFpCgu28UAwc/JwNMs7WRGYOliQmK5uNnzjCA5H58/A43DGQIC0xBkLcvXAFIc0t3L4oBNaXFDEfPnQLTIACyFGQIC0zBy+cvwYYsW7aKYf3WLXCFMAASAxkOMhhZjgXmb5CJzo72YEF9A32wBmQAErt67SbDzs3LGLr6ZqIGIj+SITBgbmGJYsDD+/fhTodZBAJMyKEKMh3mHVwAWTPcBejgxcsXOMX27j8IpkGWgSxlRFeI7hVkAHMhCMDSAcUpceABAE/Ke9PmMhT1AAAAAElFTkSuQmCC","held-1":"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA3klEQVR4nGNkQAIfX17/z4AG+MU1GRnwABZkze6+URgKYIbiMogFWXN3dzdc4vr1q2AaZihIDTZDWGCmY3OBtpY6Q1JSAoOmpjbYIGyGsCD7FT0MkA0EuQ6bISzIGtBNR3cVNkNYsAUMTHNrYhZDlLkyw7KTN3EpY2DBp1lGWZjh4PadDDuPnoJ7BxQmyK5gIqR53tFTYK/t3LyM4eo1TJcwEaMZWQ0oRrAa8JEIzdgAEyWa4TaXeTn+n5Qb8j9Yhfc/tvyArNbCzBBVDYgD0khIM7J6ZD5K6iPa2dQEANzmq4u2d7OtAAAAAElFTkSuQmCC"};
+    for(const [key,png] of Object.entries(art))this.load.image(key,'data:image/png;base64,'+png);
+  }
   create() {
     // Arcade Physics defaults to canvas dimensions, not the map dimensions.
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
@@ -332,7 +337,7 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(p.wet?0x50382a:0x89603e);g.fillRoundedRect(px+1,py+1,30,30,3);
     g.fillStyle(p.wet?0x79523a:0xb08655);for(let i=0;i<3;i++)g.fillRect(px+4,py+6+i*8,24,2);
     let crop=g.cropSprite;
-    if(p.crop){if(!crop||!crop.scene){crop=this.add.image(px+16,py+16,'radish-'+p.age).setDepth(-79);g.cropSprite=crop;const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)chunk.push(crop);}else crop.setTexture('radish-'+p.age);}
+    if(p.crop){if(!crop||!crop.scene){crop=this.add.image(px+16,py+32,'radish-'+p.age).setOrigin(.5,1).setScale(2).setDepth(-79);g.cropSprite=crop;const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)chunk.push(crop);}else crop.setTexture('radish-'+p.age);}
     else if(crop&&crop.scene){crop.destroy();g.cropSprite=null;}
   }
   useTool(pointer){
@@ -374,7 +379,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   makeCharacterAssets(){
-    const make=(key,w,h,paint)=>{const g=this.make.graphics({x:0,y:0,add:false});const r=(x,y,w,h,col)=>{g.fillStyle(col);g.fillRect(x,y,w,h);};paint(r,g);g.generateTexture(key,w,h);g.destroy();};
+    const make=(key,w,h,paint)=>{if(this.textures.exists(key))return;const g=this.make.graphics({x:0,y:0,add:false});const r=(x,y,w,h,col)=>{g.fillStyle(col);g.fillRect(x,y,w,h);};paint(r,g);g.generateTexture(key,w,h);g.destroy();};
     const ink=0x342c2a,skin=0xd5a17b,light=0xf1c49a,hair=0x553b2c,shirt=0x547b72,denim=0x46566b;
     for(const dir of ['down','up','left','right'])for(let frame=0;frame<6;frame++){
       make('farmer-'+dir+'-'+frame,40,56,(r)=>{
@@ -419,7 +424,7 @@ class WorldScene extends Phaser.Scene {
     const frame=moving&&!active?Math.floor(now/(this.keys.SHIFT.isDown?65:95))%6:0;
     this.playerArt.setTexture('farmer-'+this.facing+'-'+frame);
     const side=this.facing==='left'?-1:1;
-    this.heldArt.setVisible(active||this.selected<6);this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));
+    this.heldArt.setVisible(active||this.selected<6);this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));this.heldArt.setScale((active?this.swingTool:this.selected)<5?2:1);
     this.heldArt.setPosition(side*13,8+(moving?Math.round(Math.sin(now/90)*2):0));
     this.heldArt.setFlipX(side<0);
     const t=active?1-(this.swingUntil-now)/420:0;
