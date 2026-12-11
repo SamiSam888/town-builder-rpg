@@ -126,11 +126,27 @@ class WorldScene extends Phaser.Scene {
     this.bag[item.key]-=qty;this.shipped[item.key]=(this.shipped[item.key]||0)+qty;
     this.saveFarm();this.refreshFarmUI();this.renderShipping();
   }
+  reclaimShipment(key,single){
+    const available=this.shipped[key]||0;
+    if(available<=0||this.pendingReport||this.sleeping)return;
+    const count=single?1:available;
+    this.shipped[key]-=count;
+    this.bag[key]=(this.bag[key]||0)+count;
+    this.saveFarm();this.refreshFarmUI();this.renderShipping();
+  }
   renderShipping(){
     this.shippingInfo.replaceChildren();let total=0;
     for(const item of Object.values(this.sellItems)){
       const qty=this.shipped[item.key]||0;if(!qty)continue;total+=qty*item.price;
-      const row=document.createElement('div');row.textContent=item.name+' x'+qty+' · '+qty*item.price+' G';this.shippingInfo.append(row);
+      const row=document.createElement('div');row.textContent=item.name+' x'+qty+' · '+qty*item.price+' G';for(const single of [true,false]){
+        if(!single&&qty===1)continue;
+        const button=document.createElement('button');
+        button.textContent=single?'Take 1':'Take all';
+        button.style.cssText='margin-left:4px;background:#f0dfb6;border:1px solid #806749;cursor:pointer;font:inherit';
+        button.onclick=()=>this.reclaimShipment(item.key,single);
+        row.append(button);
+      }
+      this.shippingInfo.append(row);
     }
     const summary=document.createElement('div');summary.textContent='Tomorrow: '+total+' G · Shift-drag for one';this.shippingInfo.append(summary);
   }
@@ -776,7 +792,7 @@ class WorldScene extends Phaser.Scene {
   }
   updateDayCycle(delta){
     if(!this.clockLabel||this.pendingReport)return;
-    if(!this.sleeping&&this.inventoryPanel?.style.display!=='block'){
+    if(!this.sleeping&&!this.pendingReport&&this.dialogPanel?.style.display!=='block'&&this.inventoryPanel?.style.display!=='block'){
       this.dayMinute+=Math.min(delta,100)*1440/1200000;
       if(this.dayMinute>=1440)this.nextDay(false);
     }
