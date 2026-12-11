@@ -57,7 +57,7 @@ class WorldScene extends Phaser.Scene {
       this.toolReady=this.time.now+420;
       this.sitting=false;this.picking=false;this.swingTool='sword';this.swingUntil=this.time.now+420;
     });
-    this.addWorldLabels();
+
     this.streamChunks();
     this.createMinimap();
     this.createFarmUI();
@@ -200,7 +200,6 @@ class WorldScene extends Phaser.Scene {
     this.addBuilding(156*TILE,96*TILE,180,125,0x74604b,0x493c33,'OLD WORKSHOP');
     this.addBuilding(132*TILE,96*TILE,160,120,0x9a7959,0x694a3d,'VACANT COTTAGE');
     this.addBuilding(165*TILE,86*TILE,160,120,0x8d795c,0x514b43,'OLD INN');
-    this.add.text(73*32,37*32,'TOWN TRAIL →',{fontFamily:'monospace',fontSize:'12px',color:'#f3dfac',backgroundColor:'#59432f',padding:{x:6,y:4}}).setDepth(9000);
     this.addBuilding(116*TILE,34*TILE,128,96,0x796449,0x493c33,'FISHING SHACK');
   }
 
@@ -299,10 +298,6 @@ class WorldScene extends Phaser.Scene {
     this.solidGroup.add(obstacle);
     obstacle.body.setSize(w - 8, h - 30);
     obstacle.body.updateFromGameObject();
-    this.add.text(x, y - h/2 - 38, label, {
-      fontFamily: 'DM Mono, monospace', fontSize: '10px', color: '#f0e6c9',
-      backgroundColor: '#26372ddd', padding: {x:7,y:5}, letterSpacing: 1
-    }).setOrigin(0.5);
   }
 
   addFence(x, y) {
@@ -383,6 +378,20 @@ class WorldScene extends Phaser.Scene {
     this.itemNames=['Axe','Pickaxe','Hoe','Watering can','Radish seeds','Empty','Wood','Stone','Radish'];
     this.itemIcons=Array.from({length:9},(_,i)=>{const src=this.textures.get(i<6?'held-'+i:['item-wood','item-stone','item-radish'][i-6]).getSourceImage();const cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);return cv.toDataURL();});
 
+    const tooltip=document.createElement('div');
+    tooltip.style.cssText='position:fixed;z-index:10001;pointer-events:none;display:none;max-width:220px;background:#392d24;color:#fff0ce;border:2px solid #c9aa77;padding:8px 10px;box-shadow:0 4px 12px #0006;font:12px monospace;';
+    document.body.append(tooltip);
+    const descriptions=['Chop trees for wood.','Break rocks for stone.','Till soil for planting.','Water tilled soil and crops.','Plant in empty tilled soil.','','Material gathered from trees.','Material gathered from rocks.','A harvested crop.'];
+    const hideTip=()=>{tooltip.style.display='none';};
+    const showTip=(el,e)=>{
+      const id=this.inventoryLayout[Number(el.dataset.inventorySlot)];
+      if(id==null||this.inventoryPanel?.style.display!=='block'||e.buttons){hideTip();return;}
+      tooltip.replaceChildren();
+      const title=document.createElement('strong');title.textContent=this.itemNames[id];tooltip.append(title);
+      const desc=document.createElement('div');desc.textContent=descriptions[id];desc.style.marginTop='4px';tooltip.append(desc);
+      if(el.count.textContent){const qty=document.createElement('div');qty.textContent='Quantity: '+el.count.textContent;qty.style.marginTop='4px';tooltip.append(qty);}
+      tooltip.style.display='block';tooltip.style.left=Math.max(4,Math.min(e.clientX+14,window.innerWidth-tooltip.offsetWidth-4))+'px';tooltip.style.top=Math.max(4,Math.min(e.clientY+14,window.innerHeight-tooltip.offsetHeight-4))+'px';
+    };
     const slot=(i,hot)=>{
       const el=document.createElement('button');el.type='button';
       const index=hot?i:i+9;el.dataset.inventorySlot=index;
@@ -390,7 +399,9 @@ class WorldScene extends Phaser.Scene {
       const img=document.createElement('img');img.style.cssText='width:85%;height:85%;object-fit:contain;image-rendering:pixelated;pointer-events:none;';el.append(img);el.icon=img;
       const count=document.createElement('span');count.style.cssText='position:absolute;bottom:1px;right:3px;font:bold 12px monospace;text-shadow:1px 1px #201b17;pointer-events:none;';el.append(count);el.count=count;
       if(hot){const n=document.createElement('span');n.textContent=i+1;n.style.cssText='position:absolute;top:1px;left:3px;font:10px monospace;pointer-events:none;';el.append(n);}
+      el.addEventListener('pointerenter',e=>showTip(el,e));el.addEventListener('pointermove',e=>showTip(el,e));el.addEventListener('pointerleave',hideTip);
       el.addEventListener('pointerdown',e=>{
+        hideTip();
         e.stopPropagation();if(this.inventoryPanel?.style.display!=='block'){if(hot){this.selected=i;this.refreshFarmUI();}return;}
         if(this.inventoryLayout[index]==null)return;
         e.preventDefault();el.setPointerCapture(e.pointerId);
@@ -411,18 +422,18 @@ class WorldScene extends Phaser.Scene {
     this.bagSlots=Array.from({length:27},(_,i)=>{const el=slot(i,false);grid.append(el);return el;});inv.append(grid);
     const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
     const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
-    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
+    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(inv.style.display==='none')hideTip();if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
     this.input.keyboard.on('keydown-SPACE',()=>{if(inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useToolAtFacing();});
     this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useTool(p);});
     this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
-    this.events.once('shutdown',()=>{panel.remove();inv.remove();});this.refreshFarmUI();
+    this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();});this.refreshFarmUI();
   }
   refreshFarmUI(){
     const counts=[null,null,null,null,this.bag.seeds,null,this.bag.wood,this.bag.stone,this.bag.radish];
     for(const group of [this.slots,this.inventoryHot,this.bagSlots])group.forEach(b=>{
       const index=Number(b.dataset.inventorySlot),id=this.inventoryLayout[index];
       b.icon.style.visibility=id==null?'hidden':'visible';if(id!=null)b.icon.src=this.itemIcons[id];
-      b.title=id==null?'Empty':this.itemNames[id];b.count.textContent=id==null?'':counts[id]??'';
+      b.setAttribute('aria-label',id==null?'Empty':this.itemNames[id]);b.count.textContent=id==null?'':counts[id]??'';
       b.style.borderColor=index===this.selected?'#fff4cd':'#81745e';b.style.background=index===this.selected?'#c9b88c':'#a6987f';
     });
     this.energyText.textContent='Energy '+this.energy+' / 100';this.energyFill.style.width=Math.max(0,this.energy)+'%';
