@@ -13,6 +13,7 @@ class WorldScene extends Phaser.Scene {
   create() {
     // Arcade Physics defaults to canvas dimensions, not the map dimensions.
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.makeTreeTextures();
     this.drawWorld();
 
     this.player = this.add.container(58*TILE, 35*TILE);
@@ -32,6 +33,7 @@ class WorldScene extends Phaser.Scene {
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');
     this.addWorldLabels();
     this.streamChunks();
+    this.createMinimap();
     this.tileCursor = this.add.graphics().setDepth(10000);
     this.input.on('pointermove', () => this.updateTileCursor());
     this.input.keyboard.on('keydown-G', () => { this.showGrid = !this.showGrid; this.gridGraphic.setVisible(this.showGrid); });
@@ -58,21 +60,28 @@ class WorldScene extends Phaser.Scene {
     this.addBuilding(141*TILE,78*TILE,190,140,0x8b7657,0x51463b,'OLD GENERAL STORE');
     this.addBuilding(155*TILE,78*TILE,220,150,0x786b59,0x493f39,'COMMUNITY HALL');
     this.addBuilding(156*TILE,96*TILE,180,125,0x74604b,0x493c33,'OLD WORKSHOP');
+    this.addBuilding(132*TILE,96*TILE,160,120,0x9a7959,0x694a3d,'VACANT COTTAGE');
+    this.addBuilding(165*TILE,86*TILE,160,120,0x8d795c,0x514b43,'OLD INN');
     this.addBuilding(116*TILE,34*TILE,128,96,0x796449,0x493c33,'FISHING SHACK');
   }
 
-  shore(x) { return 2+(x-102)*0.52+3*Math.sin(x/11); }
+  shore(x) { return 5+(x-102)*0.56+3*Math.sin(x/11); }
 
   terrain(x,y) {
     if(x<0||y<0||x>=192||y>=112) return 'water';
-    if(x>=120&&x<=124&&y>=23&&y<=32) return 'dock';
+    if(x>=120&&x<=124&&y>=8&&y<=32) return 'dock';
     if(x>=102&&y<this.shore(x)) return 'water';
     for(const road of this.roads) for(let i=1;i<road.length;i++){
       const [ax,ay]=road[i-1], [bx,by]=road[i];
       const dx=bx-ax,dy=by-ay,t=Phaser.Math.Clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
       if(Math.hypot(x-ax-t*dx,y-ay-t*dy)<1.9) return 'road';
     }
-    if(x>=43&&x<=68&&y>=38&&y<=57) return 'farm';
+    if(x>=40&&x<=70&&y>=23&&y<=59) return 'farm';
+    const ridge=61+Math.round(4*Math.sin(x/12));
+    if(x>=8&&x<=112&&Math.abs(y-ridge)<1.3) return 'cliff';
+    const ridge2=38+Math.round(4*Math.sin(y/8));
+    if(y>=4&&y<=56&&Math.abs(x-ridge2)<1.3) return 'cliff';
+    if(x>=135&&x<=160&&y>=84&&y<=93) return 'plaza';
     if(x<36&&y<29) return 'mountain';
     if(x<65&&y>76) return 'woods';
     if(x>=102&&y<this.shore(x)+2.5) return 'sand';
@@ -90,7 +99,7 @@ class WorldScene extends Phaser.Scene {
       if(this.chunks.has(id)) continue;
       const before=new Set(this.children.list);
       const g=this.add.graphics().setDepth(-100);
-      const palette={grass:0x58764b,woods:0x405f40,mountain:0x777d70,farm:0x8a704d,road:0xa58b60,water:0x477d89,sand:0xc0ae7e,dock:0x94704c};
+      const palette={grass:0x58764b,woods:0x405f40,mountain:0x777d70,farm:0x8a704d,road:0xa58b60,water:0x477d89,sand:0xc0ae7e,dock:0x94704c,cliff:0x75634d,plaza:0x9d9983};
       for(let y=j*16;y<j*16+16;y++) for(let x=i*16;x<i*16+16;x++){
         const type=this.terrain(x,y),px=x*32,py=y*32,n=((x*73856093 ^ y*19349663)>>>0)%101;
         g.fillStyle(palette[type]);g.fillRect(px,py,32,32);
@@ -98,7 +107,9 @@ class WorldScene extends Phaser.Scene {
         if(type==='water'){g.fillStyle(0x9bc4c3,.28);g.fillRect(px+5,py+8+n%15,14,2);}
         if(type==='dock'){g.lineStyle(1,0x59442e,.8);g.lineBetween(px,py+1,px+32,py+1);}
         if(type==='grass'||type==='woods'){g.fillStyle(0x9ab16c,.55);g.fillRect(px+5+n%17,py+9,2,4);}
-        if(type==='farm'&&y%3!==0){g.fillStyle(0x6b5036);g.fillRect(px+2,py+3,28,26);}
+        if(type==='farm'){g.fillStyle(0x64804a);g.fillRect(px,py,32,32);if(n<45){g.fillStyle(0x385a36);for(let k=0;k<4;k++)g.fillRect(px+5+k*5,py+13-k%2*5,3,9+k%3);}if(n%13===0&&Math.hypot(x-54,y-31)>5&&Math.hypot(x-58,y-35)>5)this.drawTree(px+16,py+16);else if(n%17===0&&Math.hypot(x-54,y-31)>5&&Math.hypot(x-58,y-35)>5)this.addRock(px+16,py+16);}
+        if(type==='cliff'){g.fillStyle(0x4d463c);g.fillRect(px,py+8,32,24);g.fillStyle(0x93816a);g.fillRect(px+2,py+8,28,5);g.fillStyle(0x63804c);g.fillRect(px,py,32,7);g.fillStyle(0x635747);g.fillRect(px+8+n%9,py+15,3,15);}
+        if(type==='plaza'){g.lineStyle(1,0x777766,.5);g.strokeRect(px+1,py+1,30,30);}
         if((type==='woods'&&n<23)||(type==='grass'&&n<3&&(x<40||y>100||x>170))) this.drawTree(px+16,py+16);
         if(type==='mountain'&&n<20) this.addRock(px+16,py+16);
       }
@@ -106,8 +117,8 @@ class WorldScene extends Phaser.Scene {
       for(let y=j*16;y<j*16+16;y++){
         let x=i*16;
         while(x<i*16+16){
-          if(this.terrain(x,y)!=='water'){x++;continue;}
-          const first=x;while(x<i*16+16&&this.terrain(x,y)==='water')x++;
+          if(!['water','cliff'].includes(this.terrain(x,y))){x++;continue;}
+          const first=x;while(x<i*16+16&&['water','cliff'].includes(this.terrain(x,y)))x++;
           const z=this.add.zone((first+x)*16,y*32+16,(x-first)*32,32);this.solidGroup.add(z);z.body.updateFromGameObject();
         }
       }
@@ -159,23 +170,44 @@ class WorldScene extends Phaser.Scene {
     block.body.updateFromGameObject();
   }
 
-  drawTree(x, y) {
-    const g = this.add.graphics().setDepth(y+29);
-    g.fillStyle(0x293b2b, 1);
-    g.fillEllipse(x + 4, y + 18, 48, 20);
-    g.fillStyle(0x594332, 1);
-    g.fillRect(x - 5, y - 1, 10, 30);
-    g.fillStyle(0x304d36, 1);
-    g.fillCircle(x, y - 12, 24);
-    g.fillStyle(0x3c6040, 1);
-    g.fillCircle(x - 13, y - 20, 15);
-    g.fillCircle(x + 13, y - 19, 16);
-    g.fillStyle(0x58754a, 1);
-    g.fillCircle(x - 4, y - 29, 9);
-    const trunk = this.add.zone(x, y + 14, 10, 20);
-    this.solidGroup.add(trunk);
-    trunk.body.setSize(10, 20);
-    trunk.body.updateFromGameObject();
+  makeTreeTextures() {
+    for(let v=0;v<3;v++){
+      const g=this.make.graphics({x:0,y:0,add:false});
+      g.fillStyle(0x263b29,.35);g.fillEllipse(32,76,49,12);
+      g.fillStyle(0x523b29);g.fillRect(27,39,11,37);g.fillStyle(0x906747);g.fillRect(29,43,4,30);
+      const colors=v===1?[0x263f35,0x365b43,0x547951]:v===2?[0x43512e,0x657b39,0x89984e]:[0x29482e,0x3c663b,0x638b49];
+      for(let k=0;k<3;k++){
+        g.fillStyle(colors[k]);
+        if(v===1){for(let j=0;j<3;j++){const w=12+j*7-k*3;g.fillPoints([{x:32,y:3+j*14+k*2},{x:32-w,y:35+j*14-k*3},{x:32+w,y:35+j*14-k*3}],true);}}
+        else {for(let j=0;j<7;j++){const x=12+(j*17)%40,y=15+(j*11)%29-k*3;g.fillRect(x-7+k*2,y-8,20-k*3,22-k*3);g.fillRect(x-11+k*2,y-3,27-k*4,12);}}
+      }
+      g.generateTexture('tree-'+v,64,84);g.destroy();
+    }
+  }
+
+  drawTree(x,y) {
+    const v=((Math.floor(x/32)*17+Math.floor(y/32)*31)%3+3)%3;
+    this.add.image(x,y+20,'tree-'+v).setOrigin(.5,.9).setDepth(y+20);
+    const trunk=this.add.zone(x,y+12,12,18);this.solidGroup.add(trunk);trunk.body.updateFromGameObject();
+  }
+
+  createMinimap() {
+    const g=this.make.graphics({x:0,y:0,add:false});
+    const colors={grass:0x78915e,farm:0x9ba36a,woods:0x34553b,mountain:0x858a7c,road:0xc6aa78,water:0x4c8596,sand:0xcbbb8d,dock:0xa47a4d,cliff:0x655744,plaza:0xb3ac92};
+    for(let y=0;y<112;y++)for(let x=0;x<192;x++){g.fillStyle(colors[this.terrain(x,y)]);g.fillRect(x,y,1,1);}
+    g.generateTexture('regional-map',192,112);g.destroy();
+    // DOM overlay stays fixed regardless of camera zoom and scrolling.
+    const host=document.getElementById('game');
+    host.style.position='relative';
+    const panel=document.createElement('div');panel.style.cssText='position:absolute;right:12px;top:12px;width:192px;max-width:32%;z-index:5;background:#17281e;border:2px solid #b5a67b;padding:5px;box-shadow:0 3px 12px #0007;pointer-events:none;';
+    const canvas=document.createElement('canvas');canvas.width=192;canvas.height=112;canvas.style.cssText='display:block;width:100%;image-rendering:pixelated;';
+    const label=document.createElement('div');label.textContent='HEARTHWOOD · M: MAP';label.style.cssText='font:10px monospace;color:#e6d6ae;text-align:center;padding:4px 0 0;';
+    panel.append(canvas,label);host.appendChild(panel);
+    const source=this.textures.get('regional-map').getSourceImage(),ctx=canvas.getContext('2d');
+    this.refreshMap=()=>{ctx.drawImage(source,0,0);ctx.fillStyle='#fff1ad';ctx.fillRect(this.player.x/32-2,this.player.y/32-2,4,4);};
+    this.input.keyboard.on('keydown-M',()=>{const big=panel.style.width==='576px';panel.style.width=big?'192px':'576px';panel.style.maxWidth=big?'32%':'85%';});
+    this.events.once('shutdown',()=>panel.remove());
+    this.refreshMap();
   }
 
   addRock(x, y) {
@@ -242,6 +274,7 @@ class WorldScene extends Phaser.Scene {
     body.setVelocity(vx, vy);
     this.player.setDepth(this.player.y+22);
     this.streamChunks();
+    if(this.refreshMap && this.time.now>(this.nextMapUpdate||0)){this.refreshMap();this.nextMapUpdate=this.time.now+100;}
     this.updateTileCursor();
   }
 }
