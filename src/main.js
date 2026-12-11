@@ -259,7 +259,18 @@ class WorldScene extends Phaser.Scene {
       const p=document.createElement('div');p.style.cssText='display:none;position:absolute;bottom:18%;left:50%;transform:translateX(-50%);width:min(480px,85%);z-index:25;background:#c8b99d;color:#382e24;border:4px solid #554735;padding:12px;font-size:12px;';
       document.getElementById('game').append(p);this.dialogPanel=p;this.events.once('shutdown',()=>p.remove());
     }
-    let i=0;const render=()=>{const p=this.dialogPanel;p.replaceChildren();const title=document.createElement('strong');title.textContent=name;const line=document.createElement('p');line.textContent=lines[i];const next=document.createElement('button');next.textContent=i===lines.length-1?'Close':'Continue';next.onclick=()=>{if(++i>=lines.length)p.style.display='none';else render();};p.append(title,line,next);p.style.display='block';};render();
+    let i=0;const render=()=>{const p=this.dialogPanel;p.replaceChildren();const title=document.createElement('strong');title.textContent=name;const line=document.createElement('p');line.textContent=lines[i];const next=document.createElement('button');next.textContent=i===lines.length-1?'Close':'Continue';next.onclick=()=>{if(++i>=lines.length)p.style.display='none';else render();};p.append(title,line,next);if(name==='Mara'){const shop=document.createElement('button');shop.textContent='Buy seeds';shop.onclick=()=>this.openSeedShop();p.append(shop);}p.style.display='block';};render();
+  }
+  openSeedShop(){
+    const p=this.dialogPanel;p.replaceChildren();
+    const title=document.createElement('h3');title.textContent='Mara’s seed shop';
+    const balance=document.createElement('p');balance.textContent='Balance: '+this.money+' G';
+    p.append(title,balance);
+    for(const qty of [1,5,10]){
+      const button=document.createElement('button');button.textContent=qty+' radish seeds · '+qty*5+' G';button.disabled=this.money<qty*5;
+      button.onclick=()=>{if(this.money<qty*5)return;this.money-=qty*5;this.bag.seeds+=qty;this.saveFarm();this.refreshFarmUI();this.openSeedShop();};p.append(button);
+    }
+    const close=document.createElement('button');close.textContent='Close';close.onclick=()=>p.style.display='none';p.append(close);
   }
   leaveHome(){
     if(!this.insideHome||this.sleeping)return;
