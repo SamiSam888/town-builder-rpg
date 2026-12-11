@@ -143,7 +143,7 @@ class WorldScene extends Phaser.Scene {
     g.strokeRect(x + w/2 - 46, y - 18, 24, 25);
     const obstacle = this.add.zone(x, y + 5, w - 12, h - 28);
     this.solidGroup.add(obstacle);
-    obstacle.body.setSize(w - 12, h - 28).setOffset(-(w - 12)/2, -(h - 28)/2);
+    obstacle.body.setSize(w - 12, h - 28);
     obstacle.body.updateFromGameObject();
     this.add.text(x, y - h/2 - 38, label, {
       fontFamily: 'DM Mono, monospace', fontSize: '10px', color: '#f0e6c9',
@@ -220,7 +220,7 @@ class WorldScene extends Phaser.Scene {
 
   update() {
     const body = this.player.body;
-    const speed = this.keys.SHIFT.isDown ? 155 : 105;
+    const speed = this.keys.SHIFT.isDown ? 260 : 190;
     let vx = 0, vy = 0;
     if (this.keys.A.isDown || this.keys.LEFT.isDown) vx -= speed;
     if (this.keys.D.isDown || this.keys.RIGHT.isDown) vx += speed;
