@@ -32,8 +32,9 @@ class WorldScene extends Phaser.Scene {
     this.physics.add.existing(this.player);
     this.player.body.setSize(18, 15).setOffset(-9, 12);
     this.player.body.setCollideWorldBounds(true);
-    this.player.body.setMaxVelocity(300, 300);
-    this.player.body.setDrag(1100, 1100);
+    this.player.body.setMaxVelocity(270, 270);
+    this.player.body.setDrag(1400, 1400);
+    this.player.body.setDamping(true);
 
     this.physics.add.collider(this.player, this.solidGroup);
 
@@ -47,6 +48,7 @@ class WorldScene extends Phaser.Scene {
     this.createMinimap();
     this.createFarmUI();
     this.createHome();
+    this.createMobileControls();
     this.tileCursor = this.add.graphics().setDepth(10000);
     
     this.input.keyboard.on('keydown-G', () => { this.showGrid = !this.showGrid; this.gridGraphic.setVisible(this.showGrid); });
@@ -77,6 +79,28 @@ class WorldScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-F',()=>{if(room.style.display==='flex'){room.style.display='none';return;}if(Phaser.Math.Distance.Between(this.player.x,this.player.y,48*32,30*32+80)<115){room.style.display='flex';this.player.body.setVelocity(0,0);}else this.notice('Approach your farmhouse to enter.');});
     this.add.text(48*32,30*32+82,'F · Enter home',{fontFamily:'monospace',fontSize:'12px',color:'#f4e2bb',backgroundColor:'#40372b',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9000);
     this.events.once('shutdown',()=>room.remove());
+  }
+  createMobileControls(){
+    if(!('ontouchstart' in window)&&navigator.maxTouchPoints===0)return;
+    const host=document.getElementById('game');
+    this.mobileKeys={up:false,down:false,left:false,right:false};
+    const controls=document.createElement('div');
+    controls.className='mobile-controls';
+    const dpad=document.createElement('div');dpad.className='mobile-dpad';
+    for(const [label,key] of [['▲','up'],['◀','left'],['▼','down'],['▶','right']]){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=label;button.setAttribute('aria-label','Move '+key);
+      button.className='mobile-button mobile-'+key;
+      button.addEventListener('pointerdown',event=>{event.preventDefault();button.setPointerCapture?.(event.pointerId);this.mobileKeys[key]=true;});
+      const release=()=>{this.mobileKeys[key]=false;};
+      button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('pointerleave',release);
+      dpad.append(button);
+    }
+    const action=document.createElement('button');action.type='button';action.className='mobile-action';action.textContent='USE';
+    action.setAttribute('aria-label','Use selected tool');
+    action.addEventListener('pointerdown',event=>{event.preventDefault();this.useToolAtFacing();});
+    controls.append(dpad,action);host.append(controls);
+    this.events.once('shutdown',()=>controls.remove());
   }
   drawWorld() {
     // Create collision group before adding trees, buildings, and other obstacles.
@@ -284,6 +308,7 @@ class WorldScene extends Phaser.Scene {
     const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
     const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
     this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
+    this.input.keyboard.on('keydown-SPACE',()=>{if(inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useToolAtFacing();});
     this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useTool(p);});
     this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
     this.events.once('shutdown',()=>{panel.remove();inv.remove();});this.refreshFarmUI();
@@ -294,6 +319,8 @@ class WorldScene extends Phaser.Scene {
     [6,7,8,4].forEach((id,i)=>{this.bagSlots[i].count.textContent=counts[id];});
     this.energyText.textContent='Energy '+this.energy+' / 100';this.energyFill.style.width=Math.max(0,this.energy)+'%';
     this.farmStatus.textContent='Day '+this.day+' · '+this.itemNames[this.selected]+' · E: Inventory · N: Next day';
+    const chapter=document.querySelector('.chapter');
+    if(chapter)chapter.innerHTML='DAY '+this.day+' <span>·</span> EARLY SPRING';
   }
   notice(s){this.farmNotice.textContent=s;this.noticeUntil=this.time.now+2600;}
   drawPlot(x,y){
@@ -322,8 +349,13 @@ class WorldScene extends Phaser.Scene {
     const r=this.resources.get(key);
     return {x,y,key,r,hitX:r?.body.x??x*32+16,hitY:r?.body.y??y*32+16};
   }
-  useTool(pointer){
-    const w=this.cameras.main.getWorldPoint(pointer.x,pointer.y),{x,y,key,r,hitX,hitY}=this.targetAt(w);
+  useToolAtFacing(){
+    const offsets={down:[0,48],up:[0,-48],left:[-48,0],right:[48,0]};
+    const [dx,dy]=offsets[this.facing]||[0,48];
+    this.useTool(null,{x:this.player.x+dx,y:this.player.y+dy});
+  }
+  useTool(pointer,worldOverride){
+    const w=worldOverride||this.cameras.main.getWorldPoint(pointer.x,pointer.y),{x,y,key,r,hitX,hitY}=this.targetAt(w);
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)>80)return this.notice('Move closer.');
     if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+420;
     const p=this.plots.get(key),tool=this.selected;
@@ -385,7 +417,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   drawPlayer(container){
-    const shadow=this.add.graphics();shadow.fillStyle(0x26352a,.35);shadow.fillEllipse(0,22,26,9);
+    const shadow=this.add.graphics();this.playerShadow=shadow;
+    shadow.fillStyle(0x26352a,.35);shadow.fillEllipse(0,22,26,9);
     this.playerArt=this.add.image(0,22,'pixel-farmer',0).setOrigin(.5,.875).setScale(2);
     this.heldArt=this.add.image(0,-9,'pixel-tools',0).setOrigin(.5,.5).setVisible(false);
     container.add([shadow,this.playerArt,this.heldArt]);this.facing='down';
@@ -397,12 +430,18 @@ class WorldScene extends Phaser.Scene {
     const row=down?0:up?1:2;
     const phase=active?Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1):0;
     const picking=active&&this.picking,bend=picking?Math.sin(phase*Math.PI):0;
-    const frame=row===2?8+(moving?Math.floor(now/110)%2:0):row*4+(moving?Math.floor(now/(this.keys.SHIFT.isDown?75:125))%4:0);
-    this.playerArt.setTexture('pixel-farmer',frame).setOrigin(.5,.875).setPosition(0,22+5*bend).setScale(2,2-.25*bend).setFlipX(side<0);
+    const walkRate=this.keys.SHIFT.isDown||this.mobileKeys?.run?82:130;
+    const walkFrame=moving?Math.floor(now/walkRate)%4:0;
+    const frame=row===2?8+(moving?1+(Math.floor(now/walkRate)%2):0):row*4+walkFrame;
+    const idleBob=!moving&&!active?Math.sin(now/520)*0.45:0;
+    this.playerArt.setTexture('pixel-farmer',frame).setOrigin(.5,.875).setPosition(0,22+5*bend+idleBob).setScale(2,2-.25*bend).setFlipX(side<0);
+    if(this.playerShadow){
+      this.playerShadow.clear().fillStyle(0x26352a,active?0.26:0.35).fillEllipse(0,22,moving?21:26,moving?7:9);
+    }
     const tool=active?this.swingTool:this.selected;
     this.heldArt.setVisible(active&&!picking&&tool<4);
     if(active&&!picking&&tool<4){
-      const sequence=[[9,10,11,12],[5,6,7,8],[4,5,6,7],[0,1,2,3]][tool];
+      const sequence=[[12,13,14,15],[8,9,10,11],[4,5,6,7],[0,1,2,3]][tool];
       const col=Math.min(3,Math.floor(phase*4));
       this.heldArt.setTexture('pixel-tools',sequence[col]).setOrigin(.5,.5).setPosition(side*4,-9).setScale(2).setRotation(0).setFlipX(side<0);
     }
@@ -427,15 +466,26 @@ class WorldScene extends Phaser.Scene {
 
   update() {
     const body = this.player.body;
-    const speed = this.keys.SHIFT.isDown ? 235 : 155;
+    const running=this.keys.SHIFT.isDown;
+    const speed = running ? 230 : 150;
     let vx = 0, vy = 0;
-    if (this.keys.A.isDown || this.keys.LEFT.isDown) vx -= speed;
-    if (this.keys.D.isDown || this.keys.RIGHT.isDown) vx += speed;
-    if (this.keys.W.isDown || this.keys.UP.isDown) vy -= speed;
-    if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += speed;
+    if (this.keys.A.isDown || this.keys.LEFT.isDown || this.mobileKeys?.left) vx -= speed;
+    if (this.keys.D.isDown || this.keys.RIGHT.isDown || this.mobileKeys?.right) vx += speed;
+    if (this.keys.W.isDown || this.keys.UP.isDown || this.mobileKeys?.up) vy -= speed;
+    if (this.keys.S.isDown || this.keys.DOWN.isDown || this.mobileKeys?.down) vy += speed;
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
     if(this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'){vx=0;vy=0;}
-    if(this.time.now<(this.swingUntil||0)){vx=0;vy=0;}body.setVelocity(vx, vy);
+    if(this.time.now<(this.swingUntil||0)){vx=0;vy=0;}
+    body.setAcceleration(vx*8,vy*8);
+    if(vx||vy){
+      const nextDust=this.time.now>(this.nextDust||0);
+      if(nextDust){
+        this.nextDust=this.time.now+(running?95:150);
+        const dust=this.add.graphics().setDepth(this.player.y-1).setPosition(this.player.x-Phaser.Math.Between(-5,5),this.player.y+27);
+        dust.fillStyle(running?0xd2c08d:0xbca979,0.45).fillEllipse(0,0,running?7:5,running?3:2);
+        this.tweens.add({targets:dust,alpha:0,scale:1.8,duration:280,ease:'Quad.easeOut',onComplete:()=>dust.destroy()});
+      }
+    }
     this.animatePlayer(vx,vy);if(this.noticeUntil&&this.time.now>this.noticeUntil){this.farmNotice.textContent='';this.noticeUntil=0;}
     this.player.setDepth(this.player.y+22);
     this.streamChunks();
@@ -480,10 +530,6 @@ try {
   const game = new Phaser.Game(config);
   game.events.once('ready', () => {
     document.getElementById('boot-status')?.remove();
-    const status = document.createElement('div');
-    status.textContent = 'Game engine started — if the world is still blank, send the error shown here or in the browser console.';
-    status.style.cssText = 'padding:8px 12px;color:#d8d2b3;font:11px monospace;';
-    document.querySelector('#game-shell')?.appendChild(status);
   });
 } catch (error) {
   showStartupError('HEARTHWOOD COULD NOT START', error.stack || error);
