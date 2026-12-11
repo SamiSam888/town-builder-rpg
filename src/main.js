@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import './style.css';
 
 const TILE = 32;
-const WORLD_W = 56 * TILE;
-const WORLD_H = 42 * TILE;
+const WORLD_W = 192 * TILE;
+const WORLD_H = 112 * TILE;
 
 class WorldScene extends Phaser.Scene {
   constructor() {
@@ -15,7 +15,7 @@ class WorldScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.drawWorld();
 
-    this.player = this.add.container(835, 700);
+    this.player = this.add.container(58*TILE, 35*TILE);
     this.drawPlayer(this.player);
     this.physics.add.existing(this.player);
     this.player.body.setSize(18, 15).setOffset(-9, 12);
@@ -31,6 +31,7 @@ class WorldScene extends Phaser.Scene {
 
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');
     this.addWorldLabels();
+    this.streamChunks();
     this.tileCursor = this.add.graphics().setDepth(10000);
     this.input.on('pointermove', () => this.updateTileCursor());
     this.input.keyboard.on('keydown-G', () => { this.showGrid = !this.showGrid; this.gridGraphic.setVisible(this.showGrid); });
@@ -51,61 +52,71 @@ class WorldScene extends Phaser.Scene {
   drawWorld() {
     // Create collision group before adding trees, buildings, and other obstacles.
     this.solidGroup = this.physics.add.staticGroup();
-    this.tiles = Array.from({length:42}, (_, y) => Array.from({length:56}, (_, x) => {
-      const pond = ((x-36)/4)**2 + ((y-25)/3)**2 <= 1;
-      if (pond) return 'water';
-      if ((y>=16 && y<=19) || (x>=24 && x<=27 && y>=8 && y<=34)) return 'road';
-      if (x>=13 && x<=22 && y>=20 && y<=28) return 'farm';
-      return 'grass';
-    }));
-    const g = this.add.graphics().setDepth(-100);
-    const palettes = {grass:[0x526d48,0x56724b,0x58754d],road:[0xa18a61,0xa48d64,0x9e875e],farm:[0x876e4c,0x8b724e,0x826947],water:[0x527f83,0x56878a,0x507b80]};
-    for(let y=0;y<42;y++) for(let x=0;x<56;x++){
-      const type=this.tiles[y][x], px=x*TILE, py=y*TILE;
-      const n=(x*17+y*31)%11;
-      g.fillStyle(palettes[type][n%3]); g.fillRect(px,py,TILE,TILE);
-      if(type==='grass' && n<5){
-        g.fillStyle(0x6e8957,.65);g.fillRect(px+5+n,py+8,2,4);g.fillRect(px+8+n,py+6,2,6);
-        if(n===0){g.fillStyle(0xd9c58b);g.fillRect(px+22,py+23,3,3);}
-      }
-      if(type==='road'){g.fillStyle(0x796748,.35);g.fillRect(px+7+n,py+19,3,2);}
-      if(type==='farm' && y%2===0 && x>13 && x<22){
-        g.fillStyle(0x604b35);g.fillRect(px+2,py+5,28,22);
-        g.fillStyle(0x725638);g.fillRect(px+4,py+8,24,3);
-      }
-      if(type==='water'){
-        g.fillStyle(0x8db3ae,.35);g.fillRect(px+5,py+10+n,12,2);
-        const z=this.add.zone(px+16,py+16,32,32);this.solidGroup.add(z);z.body.updateFromGameObject();
-      }
-    }
-    for(let x=0;x<WORLD_W;x+=TILE*2){this.drawTree(x+18,48);this.drawTree(x+18,WORLD_H-60);}
-    for(let y=100;y<WORLD_H-80;y+=TILE*2){this.drawTree(38,y);this.drawTree(WORLD_W-48,y+20);}
-    this.addBuilding(565, 480, 180, 130, 0x78634b, 0x493b32, 'YOUR HOUSE');
-    this.addBuilding(1050, 420, 190, 140, 0x8b7657, 0x51463b, 'OLD GENERAL STORE');
-    this.addBuilding(1320, 560, 170, 130, 0x786b59, 0x493f39, 'COMMUNITY HALL');
-    this.addBuilding(1040, 1010, 180, 125, 0x74604b, 0x493c33, 'OLD WORKSHOP');
+    this.chunks = new Map();
+    this.roads = [[[23,74],[53,74],[76,67],[79,55],[92,45],[112,29],[120,24]],[[58,35],[65,43],[77,46],[92,45]],[[76,67],[89,80],[105,88],[125,89],[146,89]],[[58,35],[37,27],[20,17]],[[146,89],[146,63],[128,42]]];
+    this.addBuilding(54*TILE,31*TILE,180,130,0x78634b,0x493b32,'YOUR HOUSE');
+    this.addBuilding(141*TILE,78*TILE,190,140,0x8b7657,0x51463b,'OLD GENERAL STORE');
+    this.addBuilding(155*TILE,78*TILE,220,150,0x786b59,0x493f39,'COMMUNITY HALL');
+    this.addBuilding(156*TILE,96*TILE,180,125,0x74604b,0x493c33,'OLD WORKSHOP');
+    this.addBuilding(116*TILE,34*TILE,128,96,0x796449,0x493c33,'FISHING SHACK');
+  }
 
-    // Fence around the growing area.
-    for (let x = 410; x <= 730; x += 32) {
-      this.addFence(x, 640);
-      this.addFence(x, 920);
-    }
-    for (let y = 672; y < 920; y += 32) {
-      this.addFence(410, y);
-      if (y !== 768 && y !== 800) this.addFence(730, y);
-    }
+  shore(x) { return 2+(x-102)*0.52+3*Math.sin(x/11); }
 
-    // Scattered trees and rocks.
-    [[300,420],[350,790],[270,900],[950,300],[1450,350],[1510,850],[900,1150],[500,1100],[1370,1050],[250,300],[1550,650]].forEach(([x,y]) => this.drawTree(x,y));
-    [[960,760],[990,790],[310,650],[1490,950]].forEach(([x,y]) => this.addRock(x,y));
+  terrain(x,y) {
+    if(x<0||y<0||x>=192||y>=112) return 'water';
+    if(x>=120&&x<=124&&y>=23&&y<=32) return 'dock';
+    if(x>=102&&y<this.shore(x)) return 'water';
+    for(const road of this.roads) for(let i=1;i<road.length;i++){
+      const [ax,ay]=road[i-1], [bx,by]=road[i];
+      const dx=bx-ax,dy=by-ay,t=Phaser.Math.Clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
+      if(Math.hypot(x-ax-t*dx,y-ay-t*dy)<1.9) return 'road';
+    }
+    if(x>=43&&x<=68&&y>=38&&y<=57) return 'farm';
+    if(x<36&&y<29) return 'mountain';
+    if(x<65&&y>76) return 'woods';
+    if(x>=102&&y<this.shore(x)+2.5) return 'sand';
+    return 'grass';
+  }
 
-    // A broken bridge hint near the pond.
-    g.setDepth(-100);
-    g.lineStyle(7, 0x594936, 1);
-    g.lineBetween(1250, 840, 1370, 840);
-    g.lineStyle(3, 0xb59669, 1);
-    g.lineBetween(1250, 829, 1370, 829);
-    g.lineBetween(1250, 851, 1370, 851);
+  streamChunks() {
+    const cx=Math.floor(this.player.x/512),cy=Math.floor(this.player.y/512);
+    const key=cx+','+cy;
+    if(key===this.lastChunk) return;
+    this.lastChunk=key;
+    const needed=new Set();
+    for(let j=Math.max(0,cy-2);j<=Math.min(6,cy+2);j++) for(let i=Math.max(0,cx-2);i<=Math.min(11,cx+2);i++){
+      const id=i+','+j;needed.add(id);
+      if(this.chunks.has(id)) continue;
+      const before=new Set(this.children.list);
+      const g=this.add.graphics().setDepth(-100);
+      const palette={grass:0x58764b,woods:0x405f40,mountain:0x777d70,farm:0x8a704d,road:0xa58b60,water:0x477d89,sand:0xc0ae7e,dock:0x94704c};
+      for(let y=j*16;y<j*16+16;y++) for(let x=i*16;x<i*16+16;x++){
+        const type=this.terrain(x,y),px=x*32,py=y*32,n=((x*73856093 ^ y*19349663)>>>0)%101;
+        g.fillStyle(palette[type]);g.fillRect(px,py,32,32);
+        g.fillStyle(n%2?0xffffff:0x000000,0.025+(n%4)*0.015);g.fillRect(px,py,32,32);
+        if(type==='water'){g.fillStyle(0x9bc4c3,.28);g.fillRect(px+5,py+8+n%15,14,2);}
+        if(type==='dock'){g.lineStyle(1,0x59442e,.8);g.lineBetween(px,py+1,px+32,py+1);}
+        if(type==='grass'||type==='woods'){g.fillStyle(0x9ab16c,.55);g.fillRect(px+5+n%17,py+9,2,4);}
+        if(type==='farm'&&y%3!==0){g.fillStyle(0x6b5036);g.fillRect(px+2,py+3,28,26);}
+        if((type==='woods'&&n<23)||(type==='grass'&&n<3&&(x<40||y>100||x>170))) this.drawTree(px+16,py+16);
+        if(type==='mountain'&&n<20) this.addRock(px+16,py+16);
+      }
+      // Merge adjacent water tiles into one collision rectangle per row.
+      for(let y=j*16;y<j*16+16;y++){
+        let x=i*16;
+        while(x<i*16+16){
+          if(this.terrain(x,y)!=='water'){x++;continue;}
+          const first=x;while(x<i*16+16&&this.terrain(x,y)==='water')x++;
+          const z=this.add.zone((first+x)*16,y*32+16,(x-first)*32,32);this.solidGroup.add(z);z.body.updateFromGameObject();
+        }
+      }
+      this.chunks.set(id,this.children.list.filter(o=>!before.has(o)));
+    }
+    for(const [id,objects] of this.chunks) if(!needed.has(id)){
+      for(const o of objects){if(o.body)this.solidGroup.remove(o,false,false);o.destroy();}
+      this.chunks.delete(id);
+    }
   }
 
   addBuilding(x, y, w, h, wall, roof, label) {
@@ -204,16 +215,16 @@ class WorldScene extends Phaser.Scene {
   }
 
   addWorldLabels() {
-    this.add.text(570, 960, 'YOUR FARM', {fontFamily:'DM Mono',fontSize:'12px',color:'#f0dfb4',letterSpacing:2}).setOrigin(0.5);
-    this.add.text(1090, 250, 'HEARTHWOOD', {fontFamily:'DM Mono',fontSize:'18px',color:'#f0e6c9',letterSpacing:4}).setOrigin(0.5);
-    this.add.text(1090, 275, 'A TOWN WAITING TO BLOOM', {fontFamily:'DM Mono',fontSize:'9px',color:'#c5c5a0',letterSpacing:2}).setOrigin(0.5);
+    for(const [x,y,label] of [[20,12,'NORTHRIDGE MOUNTAINS'],[56,26,'YOUR FARM'],[27,79,'WILLOW WOODS'],[122,34,'LAKESIDE DOCKS'],[148,69,'HEARTHWOOD']]){
+      this.add.text(x*32,y*32,label,{fontFamily:'DM Mono',fontSize:'15px',color:'#f0dfb4',backgroundColor:'#26372d',padding:{x:8,y:5}}).setOrigin(.5).setDepth(9000);
+    }
   }
 
   updateTileCursor() {
     const p=this.cameras.main.getWorldPoint(this.input.activePointer.x,this.input.activePointer.y);
     const x=Math.floor(p.x/TILE), y=Math.floor(p.y/TILE);
     this.tileCursor.clear();
-    if(!this.tiles[y]?.[x]) return;
+    if(x<0||y<0||x>=192||y>=112) return;
     const near=Phaser.Math.Distance.Between(this.player.x,this.player.y+18,x*TILE+16,y*TILE+16)<=TILE*2.5;
     this.tileCursor.lineStyle(2,near?0xe8d6a0:0xffffff,near?0.9:0.25);
     this.tileCursor.strokeRect(x*TILE+1,y*TILE+1,TILE-2,TILE-2);
@@ -230,6 +241,7 @@ class WorldScene extends Phaser.Scene {
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
     body.setVelocity(vx, vy);
     this.player.setDepth(this.player.y+22);
+    this.streamChunks();
     this.updateTileCursor();
   }
 }
