@@ -13,12 +13,12 @@ class WorldScene extends Phaser.Scene {
   create() {
     this.drawWorld();
 
-    this.player = this.add.container(690, 700);
+    this.player = this.add.container(760, 700);
     this.drawPlayer(this.player);
     this.physics.add.existing(this.player);
     this.player.body.setSize(18, 15).setOffset(-9, 12);
     this.player.body.setCollideWorldBounds(true);
-    this.player.body.setMaxVelocity(170, 170);
+    this.player.body.setMaxVelocity(300, 300);
     this.player.body.setDrag(1100, 1100);
 
     this.physics.add.collider(this.player, this.solidGroup);
