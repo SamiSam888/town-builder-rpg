@@ -437,19 +437,21 @@ class WorldScene extends Phaser.Scene {
     const frame=(row,column)=>row*18+column;
     const sequence=(row,columns)=>columns.map(column=>frame(row,column));
     const definitions={
-      'farmer-walk-down':{frames:sequence(1,[0,1,2,3]),rate:8,repeat:-1},
-      'farmer-walk-side':{frames:sequence(1,[2,3,4,5]),rate:8,repeat:-1},
-      'farmer-walk-up':{frames:sequence(1,[7,12,13,17]),rate:8,repeat:-1},
-      'farmer-run-down':{frames:sequence(2,[0,1,2,3]),rate:12,repeat:-1},
-      'farmer-run-side':{frames:sequence(2,[2,3,4,5]),rate:12,repeat:-1},
-      'farmer-run-up':{frames:sequence(2,[7,12,13,17]),rate:12,repeat:-1},
+      'farmer-walk-down':{frames:sequence(1,[0,1]),rate:6,repeat:-1},
+      'farmer-walk-right':{frames:sequence(1,[2,3,4,5,6,7]),rate:8,repeat:-1},
+      'farmer-walk-left':{frames:sequence(1,[9,10,11,12,13]),rate:8,repeat:-1},
+      'farmer-walk-up':{frames:sequence(1,[8,14,16,17]),rate:6,repeat:-1},
+      'farmer-run-down':{frames:sequence(2,[0]),rate:10,repeat:-1},
+      'farmer-run-right':{frames:sequence(2,[1,2,3,4,5,6,7]),rate:12,repeat:-1},
+      'farmer-run-left':{frames:sequence(2,[8,9,10,11,12,13]),rate:12,repeat:-1},
+      'farmer-run-up':{frames:sequence(2,[14,16,17]),rate:10,repeat:-1},
       'farmer-axe':{frames:sequence(4,[1,2,3]),rate:10},
       'farmer-pickaxe':{frames:sequence(5,[1,2,3,4]),rate:10},
       'farmer-hoe':{frames:sequence(5,[4,5,6,7]),rate:10},
-      'farmer-sword':{frames:sequence(6,[1,2,3,4]),rate:12},
+      'farmer-sword':{frames:sequence(6,[1,2]),rate:5},
       'farmer-water':{frames:sequence(7,[1,2,3]),rate:8},
-      'farmer-plant':{frames:sequence(7,[5,6,7]),rate:8},
-      'farmer-harvest':{frames:sequence(7,[8,9,10,11,12]),rate:12},
+      'farmer-plant':{frames:sequence(7,[9,10,11,12]),rate:10},
+      'farmer-harvest':{frames:sequence(7,[9,10,11,12,13]),rate:12},
       'farmer-carry':{frames:sequence(3,[4,5,6,7]),rate:8,repeat:-1}
     };
     for(const [key,animation] of Object.entries(definitions)){
@@ -474,11 +476,11 @@ class WorldScene extends Phaser.Scene {
     const now=this.time.now,active=now<(this.swingUntil||0),moving=!!(vx||vy)&&!active;
     const running=this.keys.SHIFT.isDown;
     if(moving)this.facing=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
-    const side=this.facing==='left'?-1:1,up=this.facing==='up',down=this.facing==='down';
+    const up=this.facing==='up',down=this.facing==='down';
     const phase=active?Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1):0;
     const picking=active&&this.picking,bend=picking?Math.sin(phase*Math.PI):0;
     const idleBob=!moving&&!active?Math.sin(now/520)*0.45:0;
-    this.playerArt.setOrigin(.5,.92).setPosition(0,30+5*bend+idleBob).setScale(.75,.75-.09*bend).setFlipX(side<0);
+    this.playerArt.setOrigin(.5,.92).setPosition(0,30+5*bend+idleBob).setScale(.75,.75-.09*bend).setFlipX(false);
     if(this.playerShadow){
       this.playerShadow.clear().fillStyle(0x26352a,active?0.26:0.35).fillEllipse(0,22,moving?21:26,moving?7:9);
     }
@@ -490,12 +492,12 @@ class WorldScene extends Phaser.Scene {
         3:'farmer-water',4:'farmer-plant',sword:'farmer-sword'
       })[this.swingTool]||null;
     }else if(this.sitting){
-      const idleFrame=down?54:up?57:55;
+      const idleFrame=down?54:up?57:this.facing==='left'?56:55;
       this.playerArt.anims.stop();
       this.playerArt.setFrame(idleFrame);
       this.currentPlayerAnimation=null;
     }else if(moving){
-      const direction=down?'down':up?'up':'side';
+      const direction=this.facing;
       animation=`farmer-${running?'run':'walk'}-${direction}`;
     }
     if(animation){
@@ -504,7 +506,7 @@ class WorldScene extends Phaser.Scene {
         this.currentPlayerAnimation=animation;
       }
     }else if(!this.sitting){
-      const idleFrame=down?0:up?3:1;
+      const idleFrame=down?0:up?3:this.facing==='left'?2:1;
       if(this.currentPlayerAnimation!==null||this.playerArt.anims.isPlaying)this.playerArt.anims.stop();
       this.playerArt.setFrame(idleFrame);
       this.currentPlayerAnimation=null;
