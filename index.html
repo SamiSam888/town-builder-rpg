@@ -21,6 +21,7 @@
       </header>
       <section class="game-frame" aria-label="Game world">
         <div id="game"></div>
+        <div id="boot-status" style="padding:10px 14px;color:#f0e6c9;background:#26372d;font:12px monospace">Loading game module…</div>
         <div class="corner-note">WASD / ARROWS <span>TO MOVE</span></div>
       </section>
       <footer class="statusbar">
@@ -28,6 +29,16 @@
         <span>SHIFT <span class="muted">·</span> RUN</span>
       </footer>
     </main>
+    <script>
+      window.addEventListener('error', function (event) {
+        var status = document.getElementById('boot-status');
+        if (status) status.textContent = 'PAGE ERROR: ' + (event.message || 'Unknown script loading error');
+      });
+      window.addEventListener('unhandledrejection', function (event) {
+        var status = document.getElementById('boot-status');
+        if (status) status.textContent = 'MODULE ERROR: ' + String(event.reason);
+      });
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
