@@ -65,6 +65,8 @@ class WorldScene extends Phaser.Scene {
     this.createFarmUI();
     this.createHome();
     this.createShippingBox();
+    this.createEarningsReport();
+    if(this.pendingReport)this.showEarningsReport();
     this.doorHint=this.add.text(0,0,'',{fontFamily:'Silkscreen, monospace',fontSize:'11px',color:'#fff0c8',backgroundColor:'#40372b',padding:{x:6,y:4}}).setOrigin(.5,1).setDepth(12000).setVisible(false);
     this.createMobileControls();
     this.tileCursor = this.add.graphics().setDepth(10000);
@@ -109,17 +111,39 @@ class WorldScene extends Phaser.Scene {
     const panel=document.createElement('div');panel.style.cssText='display:none;position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:12;background:#c8b99d;color:#382e24;border:4px solid #554735;padding:16px;min-width:220px;text-align:center;';
     const title=document.createElement('div');title.textContent='SELL CROPS';
     const info=document.createElement('p');this.shippingInfo=info;
-    const sell=document.createElement('button');sell.textContent='Sell 1 · 15 G';
-    const all=document.createElement('button');all.textContent='Sell all';
+    const sell=document.createElement('button');sell.textContent='Ship 1 · 15 G';
+    const all=document.createElement('button');all.textContent='Ship all';
     const close=document.createElement('button');close.textContent='Close';
     for(const b of [sell,all,close])b.style.cssText='display:block;width:100%;margin-top:6px;padding:6px;background:#f0dfb6;border:2px solid #806749;cursor:pointer;';
-    const transact=n=>{n=Math.min(n,this.bag.radish);if(n<=0)return;this.bag.radish-=n;this.money+=n*15;this.saveFarm();this.refreshFarmUI();this.openShipping();};
+    const transact=n=>{n=Math.min(n,this.bag.radish);if(n<=0)return;this.bag.radish-=n;this.shipped.radish+=n;this.saveFarm();this.refreshFarmUI();this.openShipping();};
     sell.onclick=()=>transact(1);all.onclick=()=>transact(this.bag.radish);close.onclick=()=>panel.style.display='none';
     panel.append(title,info,sell,all,close);document.getElementById('game').append(panel);this.shippingPanel=panel;
     this.input.keyboard.on('keydown-ESC',()=>panel.style.display='none');
   }
+  createEarningsReport(){
+    const panel=document.createElement('div');panel.style.cssText='display:none;position:absolute;inset:0;z-index:30;background:#171b19e8;align-items:center;justify-content:center;';
+    const card=document.createElement('div');card.style.cssText='background:#c8b99d;color:#382e24;border:4px solid #554735;padding:16px;width:min(390px,90%);max-height:90%;overflow:auto;text-align:center;';
+    const title=document.createElement('h3');title.textContent='SHIPPING REPORT';title.style.margin='0 0 12px';
+    this.reportBody=document.createElement('div');
+    const close=document.createElement('button');close.textContent='Start new day';close.style.cssText='margin-top:14px;padding:8px;width:100%;background:#f0dfb6;border:2px solid #806749;cursor:pointer;';
+    close.onclick=()=>{this.pendingReport=null;panel.style.display='none';this.saveFarm();};
+    card.append(title,this.reportBody,close);panel.append(card);document.getElementById('game').append(panel);this.reportPanel=panel;
+  }
+  showEarningsReport(){
+    if(!this.pendingReport||!this.reportPanel)return;
+    const report=this.pendingReport;this.reportBody.replaceChildren();
+    const day=document.createElement('p');day.textContent='Day '+report.day+' earnings';this.reportBody.append(day);
+    for(const item of report.items){
+      const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #806749;font-size:11px;';
+      const img=document.createElement('img');img.src=this.itemIcons[item.id];img.style.cssText='width:32px;height:32px;image-rendering:pixelated;object-fit:contain;';
+      const name=document.createElement('span');name.textContent=item.name+' x'+item.qty;name.style.flex='1';const amount=document.createElement('span');amount.textContent=item.qty*item.price+' G';row.append(img,name,amount);this.reportBody.append(row);
+    }
+    if(!report.items.length){const empty=document.createElement('p');empty.textContent='No items shipped.';this.reportBody.append(empty);}
+    const total=document.createElement('p');total.textContent='TOTAL: '+report.total+' G';total.style.cssText='font-weight:bold;font-size:16px;';this.reportBody.append(total);
+    this.reportPanel.style.display='flex';
+  }
   openShipping(){
-    this.shippingInfo.textContent=this.bag.radish+' radishes · 15 G each';
+    this.shippingInfo.textContent=this.bag.radish+' radishes · 15 G each | Queued: '+this.shipped.radish+' | Paid next day';
     this.shippingPanel.style.display='block';
   }
   enterHome(){
@@ -402,10 +426,10 @@ class WorldScene extends Phaser.Scene {
     this.resources=new Map();this.plotViews=new Map();this.damage=new Map();
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
     this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
-    this.money=Math.max(0,Number(save.money)||0);this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
+    this.money=Math.max(0,Number(save.money)||0);this.shipped={radish:Math.max(0,Number(save.shipped?.radish)||0)};this.pendingReport=save.pendingReport||null;this.bag={seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
-  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
+  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px Silkscreen, monospace;text-align:center;';
@@ -469,7 +493,7 @@ class WorldScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-SPACE',()=>{if(inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useToolAtFacing();});
     this.input.on('pointerdown',p=>{if(p.leftButtonDown()&&inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useTool(p);});
     this.input.on('wheel',(_p,_o,_dx,dy)=>{this.selected=(this.selected+(dy>0?1:8))%9;this.refreshFarmUI();});
-    this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();this.dayShade.remove();this.clockLabel.remove();this.energyLabel.remove();this.moneyLabel.remove();this.shippingPanel?.remove();});this.refreshFarmUI();
+    this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();this.dayShade.remove();this.clockLabel.remove();this.energyLabel.remove();this.moneyLabel.remove();this.shippingPanel?.remove();this.reportPanel?.remove();});this.refreshFarmUI();
   }
   refreshFarmUI(){
     const counts=[null,null,null,null,this.bag.seeds,null,this.bag.wood,this.bag.stone,this.bag.radish];
@@ -518,7 +542,7 @@ class WorldScene extends Phaser.Scene {
     this.useTool(null,{x:this.player.x+dx,y:this.player.y+dy});
   }
   useTool(pointer,worldOverride){
-    if(this.insideHome||this.shippingPanel?.style.display==='block')return;
+    if(this.pendingReport||this.insideHome||this.shippingPanel?.style.display==='block')return;
     const w=worldOverride||this.cameras.main.getWorldPoint(pointer.x,pointer.y);
     if(!worldOverride){const target=this.interactionAt(w);if(target){if(target.home)this.enterHome();else if(target.shipping)this.openShipping();return;}}
     const {x,y,key,r,hitX,hitY}=this.targetAt(w);
@@ -574,8 +598,12 @@ class WorldScene extends Phaser.Scene {
     g.setPosition(x,y);this.tweens.add({targets:g,alpha:0,scale:1.6,duration:260,onComplete:()=>g.destroy()});
   }
   nextDay(rest=true){
+    if(this.pendingReport)return;
+    const items=this.shipped.radish?[{id:8,name:'Radish',qty:this.shipped.radish,price:15}]:[];
+    const total=items.reduce((sum,item)=>sum+item.qty*item.price,0);
+    this.money+=total;this.shipped.radish=0;this.pendingReport={day:this.day,items,total};
     this.dayMinute=rest?360:0;if(rest)this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&p.wet)p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
-    this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Water your crops!');
+    this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Water your crops!');this.showEarningsReport();
   }
 
   makeCharacterAssets(){
@@ -671,7 +699,7 @@ class WorldScene extends Phaser.Scene {
     }
   }
   updateDayCycle(delta){
-    if(!this.clockLabel)return;
+    if(!this.clockLabel||this.pendingReport)return;
     if(!this.sleeping&&this.inventoryPanel?.style.display!=='block'){
       this.dayMinute+=Math.min(delta,100)*1440/1200000;
       if(this.dayMinute>=1440)this.nextDay(false);
@@ -691,7 +719,7 @@ class WorldScene extends Phaser.Scene {
   update() {
     this.updateDayCycle(this.game.loop.delta);
     const body = this.player.body;
-    if(this.sleeping){body.setVelocity(0,0);return;}
+    if(this.sleeping||this.pendingReport){body.setVelocity(0,0);return;}
     const running=this.keys.SHIFT.isDown;
     const speed = running ? 230 : 150;
     body.setMaxVelocity(speed,speed);
