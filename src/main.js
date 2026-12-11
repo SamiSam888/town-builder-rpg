@@ -16,6 +16,7 @@ class WorldScene extends Phaser.Scene {
     this.initFarm();
     this.makeTreeTextures();
     this.makeNatureTextures();
+    this.makeCharacterAssets();
     this.drawWorld();
 
     this.player = this.add.container(52*TILE, 35*TILE);
@@ -304,14 +305,18 @@ class WorldScene extends Phaser.Scene {
     g.clear();const px=x*32,py=y*32;
     g.fillStyle(p.wet?0x50382a:0x89603e);g.fillRoundedRect(px+1,py+1,30,30,3);
     g.fillStyle(p.wet?0x79523a:0xb08655);for(let i=0;i<3;i++)g.fillRect(px+4,py+6+i*8,24,2);
-    if(p.crop){const stage=p.age;g.fillStyle(0x426c35);g.fillRect(px+15,py+12,3,11);g.fillStyle(0x83a94e);g.fillEllipse(px+12,py+13,9+stage*2,5+stage);g.fillEllipse(px+21,py+11,8+stage*2,5+stage);if(stage>=3){g.fillStyle(0xd65a75);g.fillEllipse(px+16,py+22,13,11);g.fillStyle(0xf4b1b4);g.fillRect(px+12,py+19,3,3);}}
+    let crop=g.cropSprite;
+    if(p.crop){if(!crop||!crop.scene){crop=this.add.image(px+16,py+16,'radish-'+p.age).setDepth(-79);g.cropSprite=crop;const chunk=this.chunks.get(Math.floor(x/16)+','+Math.floor(y/16));if(chunk)chunk.push(crop);}else crop.setTexture('radish-'+p.age);}
+    else if(crop&&crop.scene){crop.destroy();g.cropSprite=null;}
   }
   useTool(pointer){
     const w=this.cameras.main.getWorldPoint(pointer.x,pointer.y),x=Math.floor(w.x/32),y=Math.floor(w.y/32),key=x+','+y;
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,x*32+16,y*32+16)>80)return this.notice('Move closer.');
-    if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+280;
+    if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+420;
     const r=this.resources.get(key),p=this.plots.get(key),tool=this.selected;
-    this.toolEffect(x*32+16,y*32+16,tool);
+    this.swingUntil=this.time.now+420;this.swingTool=tool;
+    const dx=x*32+16-this.player.x,dy=y*32+16-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+    this.time.delayedCall(150,()=>this.toolEffect(x*32+16,y*32+16,tool));
     if(r){
       if((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
       r.hp--;this.damage.set(key,r.hp);
@@ -340,29 +345,59 @@ class WorldScene extends Phaser.Scene {
     this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Water your crops!');
   }
 
-  drawPlayer(container) {
-    const g = this.add.graphics();
-    g.fillStyle(0x26352a, 0.35);
-    g.fillEllipse(0, 22, 25, 9);
-    g.fillStyle(0x59402f, 1);
-    g.fillRect(-8, 9, 6, 13);
-    g.fillRect(2, 9, 6, 13);
-    g.fillStyle(0x9b6848, 1);
-    g.fillRect(-10, -10, 20, 22);
-    g.fillStyle(0x3d604d, 1);
-    g.fillRect(-12, 1, 24, 13);
-    g.fillRect(-15, 2, 5, 10);
-    g.fillRect(10, 2, 5, 10);
-    g.fillStyle(0xd7b78b, 1);
-    g.fillRect(-8, -19, 16, 13);
-    g.fillStyle(0x4a382d, 1);
-    g.fillRect(-9, -23, 18, 7);
-    g.fillRect(-7, -27, 14, 5);
-    g.fillStyle(0x302a24, 1);
-    g.fillRect(-4, -14, 2, 2);
-    g.fillRect(4, -14, 2, 2);
-    container.add(g);
-    this.playerArt=g;
+  makeCharacterAssets(){
+    const make=(key,w,h,paint)=>{const g=this.make.graphics({x:0,y:0,add:false});const r=(x,y,w,h,col)=>{g.fillStyle(col);g.fillRect(x,y,w,h);};paint(r,g);g.generateTexture(key,w,h);g.destroy();};
+    const ink=0x342c2a,skin=0xd5a17b,light=0xf1c49a,hair=0x553b2c,shirt=0x547b72,denim=0x46566b;
+    for(const dir of ['down','up','left','right'])for(let frame=0;frame<6;frame++){
+      make('farmer-'+dir+'-'+frame,40,56,(r)=>{
+        const side=dir==='left'||dir==='right',back=dir==='up',step=[0,2,4,0,-4,-2][frame],bob=frame===2||frame===5?1:0;
+        r(11,32,18,12,ink);r(12,33,16,10,denim);
+        for(let i=0;i<2;i++){const x=12+i*9,dy=i?step:-step;r(x,39,7,9+dy,ink);r(x+1,39,5,8+dy,denim);r(x,46+dy,8,5,0x49382d);r(x+1,46+dy,6,2,0x96704b);}
+        r(10,21+bob,20,15,ink);r(11,22+bob,18,13,shirt);r(12,23+bob,4,10,0x76958a);
+        r(15,25+bob,10,11,denim);r(14,22+bob,3,10,denim);r(24,22+bob,3,10,denim);r(16,27+bob,8,5,0x64758a);r(16,24+bob,2,2,0xd2b16b);r(24,24+bob,2,2,0xd2b16b);
+        for(let i=0;i<2;i++){const x=i?29:5,dy=Math.round((i?step:-step)/2);r(x,23+bob+dy,6,11,ink);r(x+1,24+bob+dy,4,6,shirt);r(x+1,30+bob+dy,4,5,skin);}
+        r(15,17+bob,10,6,skin);r(10,5+bob,20,15,ink);r(12,6+bob,16,14,skin);r(14,8+bob,12,9,light);
+        r(9,3+bob,22,8,ink);r(12,1+bob,16,4,ink);r(11,4+bob,18,6,hair);r(14,3+bob,11,3,0x916345);
+        if(back){r(11,8+bob,18,12,hair);r(13,9+bob,4,8,0x795237);r(18,18+bob,7,3,skin);}
+        else if(side){const x=dir==='left'?12:25;r(x,12+bob,2,3,ink);r(dir==='left'?10:28,15+bob,3,3,skin);r(dir==='left'?24:11,8+bob,5,9,hair);}
+        else{r(14,12+bob,2,3,ink);r(24,12+bob,2,3,ink);r(19,15+bob,2,2,skin);r(17,18+bob,6,1,0xa76c56);}
+      });
+    }
+    for(let t=0;t<6;t++)make('held-'+t,32,40,(r)=>{
+      if(t<3){r(14,9,5,29,ink);r(15,10,3,27,0xa67b49);r(15,12,1,22,0xd0a46a);
+        if(t===0){r(9,3,16,13,ink);r(10,4,14,11,0x879b9d);r(19,5,5,9,0xc9d6d2);r(10,7,4,6,0x52666a);}
+        if(t===1){r(3,8,26,4,ink);r(6,4,20,6,0x819597);r(9,4,14,2,0xd2ddda);r(3,10,5,5,0x64777a);r(24,10,5,5,0x64777a);}
+        if(t===2){r(14,5,14,7,ink);r(15,6,12,5,0xa4b4b0);r(23,9,5,7,0x758b8b);}
+      }else if(t===3){r(6,15,20,17,ink);r(8,16,16,14,0x789fa6);r(9,17,4,11,0xaac7c8);r(2,10,9,12,0x54747d);r(4,12,4,7,ink);r(24,17,4,4,0x789fa6);r(27,12,4,8,0x9db9bd);r(26,10,6,3,ink);}
+      else if(t===4){r(9,13,15,21,ink);r(10,14,13,19,0xd4b680);r(12,16,9,4,0xefe0af);r(15,22,4,7,0x65894a);r(12,22,4,3,0x8eaa59);}
+      else{r(12,18,8,13,skin);r(12,14,2,9,light);r(15,12,2,10,light);r(18,15,2,9,light);}
+    });
+    for(let stage=0;stage<4;stage++)make('radish-'+stage,32,32,(r)=>{
+      if(stage===0){r(14,20,4,2,0xc6a077);return;}
+      const leaves=stage===1?2:stage===2?4:5;
+      for(let i=0;i<leaves;i++){const dx=(i%2?1:-1)*(3+Math.floor(i/2)*3),h=5+stage*2+(i%3);for(let j=0;j<h;j++){const x=16+Math.round(dx*j/h),y=21-j;r(x-2,y,5,2,0x345b36);r(x-1,y,3,1,i%2?0x83a94e:0x608c42);}}
+      if(stage===3){r(10,19,12,8,0x8c3c56);r(11,18,10,10,0xc54e70);r(13,18,6,3,0xe98ca0);r(12,21,3,4,0xf0a3b2);r(14,27,4,2,0xe6c4b3);r(16,29,1,2,0xd6b39d);}
+    });
+  }
+  drawPlayer(container){
+    const shadow=this.add.graphics();shadow.fillStyle(0x26352a,.35);shadow.fillEllipse(0,22,26,9);
+    this.playerArt=this.add.image(0,0,'farmer-down-0').setOrigin(.5,.55);
+    this.heldArt=this.add.image(14,8,'held-0').setOrigin(.5,.8);
+    container.add([shadow,this.playerArt,this.heldArt]);this.facing='down';
+  }
+  animatePlayer(vx,vy){
+    const moving=!!(vx||vy),now=this.time.now,active=now<(this.swingUntil||0);
+    if(!active&&moving)this.facing=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
+    const frame=moving&&!active?Math.floor(now/(this.keys.SHIFT.isDown?65:95))%6:0;
+    this.playerArt.setTexture('farmer-'+this.facing+'-'+frame);
+    const side=this.facing==='left'?-1:1;
+    this.heldArt.setTexture('held-'+(active?this.swingTool:this.selected));
+    this.heldArt.setPosition(side*13,8+(moving?Math.round(Math.sin(now/90)*2):0));
+    this.heldArt.setFlipX(side<0);
+    const t=active?1-(this.swingUntil-now)/420:0;
+    const tool=active?this.swingTool:this.selected;
+    this.heldArt.setRotation(side*(active?(tool===3?Math.sin(t*Math.PI)*1.1:tool<3?(-1.6+3.1*Math.sin(t*Math.PI/2)):Math.sin(t*Math.PI)*.7):.18));
+    if(this.facing==='up')this.player.moveBelow(this.heldArt,this.playerArt);else this.player.moveAbove(this.heldArt,this.playerArt);
   }
 
   addWorldLabels() {
@@ -391,7 +426,7 @@ class WorldScene extends Phaser.Scene {
     if (this.keys.S.isDown || this.keys.DOWN.isDown) vy += speed;
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
     body.setVelocity(vx, vy);
-    if(this.playerArt){const moving=Math.abs(vx)+Math.abs(vy)>0;this.playerArt.y=moving?Math.round(Math.sin(this.time.now/75)*1.5):0;this.playerArt.scaleX=vx<0?-1:vx>0?1:this.playerArt.scaleX;this.playerArt.rotation=moving?Math.sin(this.time.now/90)*.035:0;}
+    this.animatePlayer(vx,vy);
     this.player.setDepth(this.player.y+22);
     this.streamChunks();
     if(this.refreshMap && this.time.now>(this.nextMapUpdate||0)){this.refreshMap();this.nextMapUpdate=this.time.now+100;}
