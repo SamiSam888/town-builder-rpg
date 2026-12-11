@@ -11,8 +11,9 @@ class WorldScene extends Phaser.Scene {
   }
 
   preload(){
-    const custom=import.meta.glob('../hearthwood-tools.png',{eager:true,query:'?url',import:'default'});
-    if(custom['../hearthwood-tools.png'])this.load.spritesheet('custom-tools',custom['../hearthwood-tools.png'],{frameWidth:64,frameHeight:64});
+    const pixel=import.meta.glob('../Pixel Farm_Assets/*.png',{eager:true,query:'?url',import:'default'});
+    this.load.spritesheet('pixel-farmer',pixel['../Pixel Farm_Assets/PixelFarm_Farmer-Sheet.png'],{frameWidth:32,frameHeight:32});
+    this.load.spritesheet('pixel-tools',pixel['../Pixel Farm_Assets/PixelFarm_Tool Animation-Sheet.png'],{frameWidth:48,frameHeight:48});
     const files=import.meta.glob(['../Cozy_Lands_Basic_v1.25/**/*.png','../Clover Valley V2 Free/**/*.png'],{eager:true,query:'?url',import:'default'});
     const art={"radish-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_01.png","radish-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_02.png","radish-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_03.png","radish-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_04.png","held-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/axe.png","held-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/pickaxe.png","held-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/hoe.png","held-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/kettle.png","held-4":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Seeds/radish.png","item-wood":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/wood.png","item-stone":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/stone.png","item-radish":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/radish.png","house-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_01.png","house-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_02.png","trees":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/tree.png","rocks":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Mineral/stone.png","flower":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/flower_b.png","grass-a":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_a.png","grass-b":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_b.png","grass-c":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_c.png","ground-grass":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Grass/grass01.png","ground-soil":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Soil/soil.png","ground-water":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Water/water.png"};
     const sheets={"idle-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Idle/idle_down.png","idle-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Idle/idle_up.png","idle-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Idle/idle_side.png","walk-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Walk/walk_down.png","walk-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Walk/walk_up.png","walk-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Walk/walk_side.png","run-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Run/run_down.png","run-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Run/run_up.png","run-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Run/run_side.png","minning-down":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Minning/minning_down.png","minning-up":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Minning/minning_up.png","minning-side":"../Clover Valley V2 Free/Clover Valley V2 Free/Character/Boy/Minning/minning_side.png"};
@@ -377,35 +378,29 @@ class WorldScene extends Phaser.Scene {
 
   drawPlayer(container){
     const shadow=this.add.graphics();shadow.fillStyle(0x26352a,.35);shadow.fillEllipse(0,22,26,9);
-    this.playerArt=this.add.image(0,0,'idle-down',0).setOrigin(.5,.65).setScale(2);
+    this.playerArt=this.add.image(0,22,'pixel-farmer',0).setOrigin(.5,.875).setScale(2);
     this.heldArt=this.add.image(14,8,'held-0').setOrigin(.5,.8);
     container.add([shadow,this.playerArt,this.heldArt]);this.facing='down';
   }
   animatePlayer(vx,vy){
-    const moving=!!(vx||vy),now=this.time.now,active=now<(this.swingUntil||0);
-    if(!active&&moving)this.facing=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
-    const frame=moving&&!active?Math.floor(now/(this.keys.SHIFT.isDown?65:95))%6:0;
-    const dir=['left','right'].includes(this.facing)?'side':this.facing;
-    const picking=active&&this.picking;const mining=active&&this.swingTool===1;
-    const mode=mining?'minning':active?'idle':moving?(this.keys.SHIFT.isDown?'run':'walk'):'idle';
-    const idx=mining?Math.min(6,Math.floor((420-(this.swingUntil-now))/60)):Math.floor(now/(moving?90:180))%6;
-    this.playerArt.setTexture(mode+'-'+dir,idx).setFlipX(this.facing==='left');const bend=picking?Math.sin(Math.PI*Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1)):0;this.playerArt.setScale(2,2-.28*bend).setY(8*bend);
-    const side=this.facing==='left'?-1:1;
-    const equipped=active?this.swingTool:this.selected;
-    if(this.textures.exists('custom-tools')&&!picking&&equipped>=0&&equipped<4){
-      const row=equipped*3+(this.facing==='down'?0:this.facing==='left'?2:1);
-      const col=active?8+Math.min(5,Math.floor((420-(this.swingUntil-now))/70)):moving?4+Math.floor(now/(this.keys.SHIFT.isDown?75:120))%4:Math.floor(now/200)%4;
-      this.playerArt.setTexture('custom-tools',row*14+col).setOrigin(.5,57/64).setPosition(0,22).setScale(1.15).setFlipX(false);
-      this.heldArt.setVisible(false);return;
-    }
-    this.playerArt.setOrigin(.5,.65).setX(0);
-    this.heldArt.setVisible(!picking&&!mining&&(active||this.selected<5));this.heldArt.setTexture('held-'+(active?this.swingTool:Math.min(5,this.selected)));this.heldArt.setScale((active?this.swingTool:this.selected)<5?2:1);
-    const phase=active?Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1):0;const swing=active?Math.sin(phase*Math.PI):0;const fx=this.facing==='left'?-1:this.facing==='right'?1:0,fy=this.facing==='up'?-1:this.facing==='down'?1:0;this.heldArt.setPosition((fx||side)* (12+10*swing),10+fy*8*swing+(moving&&!active?Math.round(Math.sin(now/90)*2):0));
-    this.heldArt.setFlipX(side<0);
-    const t=active?1-(this.swingUntil-now)/420:0;
+    const now=this.time.now,active=now<(this.swingUntil||0),moving=!!(vx||vy)&&!active;
+    if(moving)this.facing=Math.abs(vx)>Math.abs(vy)?(vx<0?'left':'right'):(vy<0?'up':'down');
+    const side=this.facing==='left'?-1:1,up=this.facing==='up',down=this.facing==='down';
+    const row=down?0:up?1:2;
+    const phase=active?Phaser.Math.Clamp(1-(this.swingUntil-now)/420,0,1):0;
+    const picking=active&&this.picking,bend=picking?Math.sin(phase*Math.PI):0;
+    const frame=row===2?8+(moving?Math.floor(now/110)%2:0):row*4+(moving?Math.floor(now/(this.keys.SHIFT.isDown?75:125))%4:0);
+    this.playerArt.setTexture('pixel-farmer',frame).setOrigin(.5,.875).setPosition(0,22+5*bend).setScale(2,2-.25*bend).setFlipX(side<0);
     const tool=active?this.swingTool:this.selected;
-    this.heldArt.setRotation(side*(active?(tool===3?Math.sin(t*Math.PI)*1.1:tool<3?(-1.6+3.1*Math.sin(t*Math.PI/2)):Math.sin(t*Math.PI)*.7):.18));
-    if(this.facing==='up')this.player.moveBelow(this.heldArt,this.playerArt);else this.player.moveAbove(this.heldArt,this.playerArt);
+    this.heldArt.setVisible(!picking&&tool<5);
+    if(active&&tool<4){
+      const toolRow=[1,2,1,0][tool];
+      const col=Math.min(3,Math.floor(phase*4));
+      this.heldArt.setTexture('pixel-tools',toolRow*4+col).setOrigin(.5,.5).setPosition(side*8,5).setScale(2).setRotation(0).setFlipX(side<0);
+    }else{
+      this.heldArt.setTexture('held-'+Math.min(5,tool)).setOrigin(.5,.8).setScale(1.5).setPosition(side*13,10+(moving?Math.sin(now/90)*2:0)).setRotation(side*.18).setFlipX(side<0);
+    }
+    if(up)this.player.moveBelow(this.heldArt,this.playerArt);else this.player.moveAbove(this.heldArt,this.playerArt);
   }
 
   addWorldLabels() {
