@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
 
 :root {
   font-family: 'DM Sans', sans-serif;
@@ -109,3 +110,5 @@ body { padding: clamp(8px,2vw,24px); }
   .corner-note { display:none; }
 }
 @media(max-width:800px){.corner-note{display:none}.topbar,.statusbar{padding:9px 12px}}
+
+:root, body, #game-shell, #game-shell *, button, input { font-family: 'Pixelify Sans', monospace !important; }
