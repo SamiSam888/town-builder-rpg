@@ -169,3 +169,44 @@ ui.story.cottagePlan=true;
 ui.journal();
 assert.ok(visible().includes('Honey oak'));
 console.log('dialogue and journal screen checks passed');
+
+function welcomeScene(reducedMotion){
+  const scene=game();
+  Object.setPrototypeOf(scene,SceneUI.prototype);
+  const sprite={setOrigin(){return this;},setScale(){return this;},setTint(){return this;},setDepth(){return this;},play(key){this.anim=key;},destroy(){this.dead=true;}};
+  const book=new Element();
+  book.classList.add=()=>{};
+  book.replaceChildren=(...items)=>nodes.splice(0,nodes.length,...items);
+  book.close=()=>{book.open=false;};
+  scene.character.name='Willow';
+  scene.settings.reducedMotion=reducedMotion;
+  Object.assign(scene,{book,player:{x:1,y:1,setDepth(){}},playerArt:{play(){}},input:{keyboard:{}},
+    cameras:{main:{centerOn(){}}},add:{sprite:()=>sprite},tweens:{killTweensOf(){},add(t){scene.motion=t;}}});
+  scene.farmWelcome();
+  assert.ok(book.open);
+  assert.ok(visible().includes('Willow'));
+  assert.equal(scene.input.enabled,false);
+  return scene;
+}
+const intro=welcomeScene(false);
+assert.equal(intro.motion.duration,1500);
+nodes[2].onclick();
+assert.ok(visible().includes('overnight'));
+nodes[2].onclick();
+assert.ok(visible().includes('20 radish seeds'));
+nodes[2].onclick();
+assert.ok(visible().includes('Start farming'));
+nodes[2].onclick();
+assert.equal(intro.book.open,false);
+assert.equal(intro.inventoryLayout[intro.selected],2);
+assert.equal(intro.bag.seeds,20);
+const returning=game(JSON.parse(storage.getItem('hearthwood-farm-v1')));
+assert.ok(returning.story.welcomed);
+assert.ok(returning.story.firstPlant);
+const skipped=welcomeScene(true);
+assert.equal(skipped.motion,undefined);
+nodes[3].onclick();
+assert.ok(skipped.story.welcomed);
+assert.ok(!skipped.story.firstPlant);
+assert.equal(skipped.book.open,false);
+console.log('farm welcome and skip checks passed');

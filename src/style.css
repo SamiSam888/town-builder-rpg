@@ -211,3 +211,10 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 #game dialog.conversation p {margin:8px 0 14px;font-size:14px;line-height:1.6;}
 #game dialog.conversation button {font-size:12px!important;min-height:36px;}
 #game dialog.conversation button:focus-visible {outline:3px solid #ce812d;}
+
+#game dialog.farm-welcome button {width:auto;padding:7px 14px;margin:0 8px 0 0;}
+#game dialog.farm-welcome p {min-height:3.2em;}
+@media(max-height:540px){
+  #game dialog.farm-welcome {inset:auto 0 1vh;padding:8px 12px!important;}
+  #game dialog.farm-welcome p {font-size:11px;margin:4px 0;}
+}

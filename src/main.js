@@ -332,6 +332,76 @@ class WorldScene extends Phaser.Scene {
       else world.drawDebug = !world.drawDebug;
       if (world.debugGraphic) { world.debugGraphic.setVisible(world.drawDebug); if (!world.drawDebug) world.debugGraphic.clear(); }
     });
+    if(window.hearthwoodLaunch?.mode==='new'&&!this.story.welcomed)this.farmWelcome();
+  }
+
+  farmWelcome(){
+    const d=this.book,{x,y}=this.player;
+    const still=this.settings.reducedMotion;
+    const mara=this.add.sprite(x+(still?64:258),y+22,'character-base','idle-base-left-0')
+      .setOrigin(.5,.84).setScale(1.25).setTint(0xe6b18c).setDepth(y+23);
+    this.player.setDepth(y+22);
+    this.facing='right';
+    this.playerArt.play('idle-base-right');
+    this.cameras.main.centerOn(x,y);
+    this.input.keyboard.enabled=false;this.input.enabled=false;
+    const pages=[
+      'You must be '+this.character.name+'! I’m Mara. I run the little shop down the road. Welcome to your farm.',
+      'See that box beside the house? Put your harvest there. I’ll collect it overnight and pay you in the morning.',
+      'I packed 20 radish seeds for you. Let’s start with just one. I’ll leave the hoe in your hands.',
+      'Click the grass beside the path to till it. Plant a seed there, then water it. You can check your journal anytime with J.'
+    ];
+    let page=0,done=false;
+    const stop=()=>this.tweens.killTweensOf(mara);
+    const arrive=()=>{
+      stop();mara.x=x+64;mara.play('idle-base-left');
+    };
+    const finish=skip=>{
+      if(done)return;
+      done=true;stop();
+      d.oncancel=null;d.onkeydown=null;
+      if(d.open)d.close();
+      this.story.welcomed=true;
+      this.facing='down';
+      if(!skip){
+        this.selected=Math.max(0,this.inventoryLayout.indexOf(2));
+        this.story.firstPlant=true;
+      }
+      this.saveFarm();this.refreshFarmUI();
+      if(skip||still)mara.destroy();
+      else{
+        mara.play('walk-base-right');
+        this.tweens.add({targets:mara,x:x+290,alpha:0,duration:1650,onComplete:()=>mara.destroy()});
+      }
+    };
+    d.classList.add('conversation','farm-welcome');
+    d.setAttribute('aria-label','Welcome to the farm with Mara');
+    const speaker=titleElement('strong','','Mara · General Store');
+    const message=titleElement('p','',pages[0]);
+    message.setAttribute('aria-live','polite');
+    const next=titleElement('button','title-action primary','Next');
+    const skip=titleElement('button','title-action','Skip intro');
+    const advance=()=>{
+      if(done)return;
+      if(++page===pages.length)return finish(false);
+      arrive();
+      message.textContent=pages[page];
+      if(page===pages.length-1)next.textContent='Start farming';
+    };
+    next.onclick=advance;skip.onclick=()=>finish(true);
+    d.oncancel=e=>{e.preventDefault();finish(true);};
+    d.onkeydown=e=>{
+      if((e.key===' '||e.key==='Enter')&&e.target!==skip){
+        e.preventDefault();e.stopPropagation();if(!e.repeat)advance();
+      }
+    };
+    d.replaceChildren(speaker,message,next,skip);
+    d.showModal();next.focus();
+    if(still)arrive();
+    else{
+      mara.play('walk-base-left');
+      this.tweens.add({targets:mara,x:x+64,duration:1500,onComplete:()=>mara.play('idle-base-left')});
+    }
   }
 
   createHome(){
@@ -1085,7 +1155,7 @@ class WorldScene extends Phaser.Scene {
     host.append(button,d);
     button.onclick=()=>this.journal();
     this.input.keyboard.on('keydown-J',e=>{if(!e.repeat)this.journal();});
-    d.onclose=()=>{d.classList.remove('conversation');this.fishing=null;this.fight=null;this.input.keyboard.enabled=true;this.input.enabled=true;};
+    d.onclose=()=>{d.classList.remove('conversation','farm-welcome');this.fishing=null;this.fight=null;this.input.keyboard.enabled=true;this.input.enabled=true;};
     this.events.once('shutdown',()=>{d.remove();button.remove();this.ambience?.close();});
     this.decor=new Map();
     for(const [id,type] of Object.entries(this.story.tiles))this.paintDecor(id,type);
@@ -1752,6 +1822,16 @@ class WorldScene extends Phaser.Scene {
     this.moneyLabel.textContent='G '+this.money;
     this.energyText.textContent=this.energy+' / 100';this.energyFill.style.height=Math.max(0,this.energy)+'%';this.energyFill.style.background=this.energy<20?'#d46b4c':this.energy<45?'#d4b65c':'#82b85b';
     this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · Sleep at home';
+    if(this.story.firstPlant&&!this.insideHome){
+      const plots=[...this.plots.values()];
+      if(plots.some(p=>p.crop&&p.wet)||this.story.xp.Farming){
+        this.story.firstPlant=false;this.saveFarm();
+        this.notice('First planting complete! Water again tomorrow.');
+      }else{
+        const hint=plots.some(p=>p.crop)?'Water the planted tile':plots.length?'Plant radish seeds in tilled soil':'Use the hoe on grass beside the path';
+        this.farmStatus.textContent=hint+' · J for help';
+      }
+    }
     const chapter=document.querySelector('.chapter');
     if(chapter)chapter.textContent=this.character.name.toUpperCase()+' · DAY '+this.day;
   }
