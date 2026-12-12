@@ -191,3 +191,23 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
   .preview-head{top:27px}.preview-body{top:76px;height:61px}.preview-accessory{top:9px}.choice-row{grid-template-columns:1fr 1fr}
   .title-menu.horizontal{grid-template-columns:1fr}.title-description{font-size:9px}
 }
+
+/* Keep the world and dialogue visible while hiding the gameplay overlays. */
+#game:has(> dialog.conversation[open]) > :not(canvas):not(dialog),
+#game-shell:has(dialog.conversation[open]) :is(.topbar,.statusbar,.corner-note) {
+  visibility:hidden;
+}
+#game dialog.conversation {
+  position:fixed;
+  inset:auto 0 6vh;
+  margin:auto;
+  width:min(660px,94vw)!important;
+  max-height:54dvh!important;
+  padding:16px 20px!important;
+  box-shadow:0 5px 0 #402b20,0 14px 42px #17150d55;
+}
+#game dialog.conversation::backdrop { background:#16271930; }
+#game dialog.conversation strong {font-size:16px;}
+#game dialog.conversation p {margin:8px 0 14px;font-size:14px;line-height:1.6;}
+#game dialog.conversation button {font-size:12px!important;min-height:36px;}
+#game dialog.conversation button:focus-visible {outline:3px solid #ce812d;}

@@ -99,3 +99,73 @@ assert.equal(reloaded.story.depth,1);
 assert.equal(reloaded.character.name,'Juniper');
 assert.equal(reloaded.settings.reducedMotion,true);
 console.log('progression and title profile smoke tests passed');
+
+const newcomer=game();
+Object.assign(newcomer,{book:{open:false},inventoryPanel:{style:{}},journal(page,note){this.message=note;}});
+assert.ok(newcomer.settlingTip().includes('hoe'));
+newcomer.talkToNPC('Mara',[]);
+const greeting=newcomer.message;
+newcomer.talkToNPC('Mara',[]);
+assert.equal(newcomer.story.friends.Mara,1);
+assert.deepEqual(newcomer.story.activeRequests,{});
+const choices=new Map();
+newcomer.conversation(['Mara'],greeting,()=>({setAttribute(){}}),(label,act)=>choices.set(label,act));
+choices.get('How can I help?')();
+assert.equal(newcomer.story.activeRequests.Mara,true);
+newcomer.day=2;
+newcomer.talkToNPC('Mara',[]);
+assert.ok(newcomer.message!==greeting);
+assert.equal(newcomer.story.friends.Mara,2);
+newcomer.talkToNPC('Elias',[]);
+assert.ok(!newcomer.story.cottagePlan);
+newcomer.day=4;
+newcomer.talkToNPC('Elias',[]);
+const resumed=game(JSON.parse(storage.getItem('hearthwood-farm-v1')));
+assert.ok(resumed.story.cottagePlan);
+assert.ok(resumed.story.activeRequests.Mara);
+resumed.bag.carrot=3;
+assert.ok(resumed.completeRequest('Mara'));
+assert.ok(!resumed.story.activeRequests.Mara);
+const sprite={x:0,y:0,setVisible(on){this.visible=on;},play(key){this.animation=key;}};
+resumed.player.x=180;resumed.dayMinute=540;
+resumed.residents=[{sprite,hint:{setVisible(){}},start:6,end:18,left:-20,right:20,wait:0,dir:1}];
+resumed.moveResidents(50);
+assert.ok(sprite.x>0);
+assert.equal(sprite.animation,'walk-base-right');
+resumed.dayMinute=1080;
+resumed.moveResidents(50);
+assert.equal(sprite.visible,false);
+console.log('resident and onboarding checks passed');
+
+const ui=game();
+const nodes=[];
+class Element {
+  constructor(){this.style={};this.classList={toggle:(_,on)=>this.talking=on};}
+  setAttribute(){}
+  focus(){}
+  showModal(){this.open=true;}
+  replaceChildren(){nodes.length=0;}
+  append(el){nodes.push(el);el.isConnected=true;}
+}
+const doc={createElement:()=>new Element()};
+const SceneUI=new Function('Phaser','localStorage','document',moduleSource+';return WorldScene')(Phaser,storage,doc);
+Object.setPrototypeOf(ui,SceneUI.prototype);
+Object.assign(ui,{book:new Element(),input:{keyboard:{}},inventoryPanel:{style:{}}});
+const visible=()=>nodes.map(el=>el.textContent).join(' ');
+ui.journal();
+assert.ok(!visible().includes('Restore carpentry'));
+assert.ok(visible().includes('All pages'));
+ui.book.open=false;
+ui.talkToNPC('Mara',[]);
+assert.ok(ui.book.talking);
+assert.ok(!visible().includes('Skills'));
+nodes.find(el=>el.textContent==='How can I help?').onclick();
+assert.ok(visible().includes('Three carrots'));
+ui.journal();
+assert.ok(!ui.book.talking);
+assert.ok(visible().includes('Market basket'));
+assert.ok(!visible().includes('River survey'));
+ui.story.cottagePlan=true;
+ui.journal();
+assert.ok(visible().includes('Honey oak'));
+console.log('dialogue and journal screen checks passed');
