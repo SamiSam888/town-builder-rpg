@@ -675,55 +675,113 @@ class WorldScene extends Phaser.Scene {
   }
 
   buildTerrainArt(){
-    // Fixed world: compute visual masks once, independent of chunk loading.
-    const cliff=t=>t==='cliff'||t==='valleycliff';
-    const water=t=>t==='water'||t==='dock';
-    const path=t=>['road','sand','plaza','lot'].includes(t);
+    // Generate each distinct neighbourhood only once at the atlas's native scale.
+    const atlas=this.textures.get('woods-terrain').getSourceImage();
+    const sheet=document.createElement('canvas');
+    sheet.width=atlas.width;sheet.height=atlas.height;
+    const pen=sheet.getContext('2d');
+    pen.drawImage(atlas,0,0);
+    const pixels=pen.getImageData(0,0,atlas.width,atlas.height).data;
+    this.terrainSample=(x,y)=>4*(y*atlas.width+x);
+    this.terrainPixels=pixels;
+    this.terrainSheets=new Map();
+    const codes={water:'w',dock:'w',road:'p',plaza:'p',lot:'p',sand:'s',cliff:'c',valleycliff:'c'};
     this.terrainArt=this.terrainGrid.map((row,y)=>row.map((type,x)=>{
-      const neighbors=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>this.terrain(x+dx,y+dy));
-      const mask=fn=>neighbors.reduce((m,t,i)=>m|(fn(t)?1<<i:0),0);
-      return {type,shore:mask(water),cliff:mask(cliff),path:mask(path),land:mask(t=>!water(t)),rock:mask(t=>!cliff(t))};
+      let mask='';
+      for(let j=y-1;j<=y+1;j++)for(let i=x-1;i<=x+1;i++){
+        const t=this.terrainGrid[j]?.[i]??type;
+        mask+=codes[t]==='c'&&i>=75&&i<=77&&j>=18&&j<=34?'v':codes[t]||'g';
+      }
+      return mask;
     }));
   }
-  paintTerrainTile(ctx,x,y,dx,dy,n){
-    const src=this.textures.get('woods-terrain').getSourceImage();
-    const a=this.terrainArt[y][x],type=a.type;
-    const patch=(sx,sy,sw,sh,tx=0,ty=0,tw=32,th=32)=>ctx.drawImage(src,sx,sy,sw,sh,dx+tx,dy+ty,tw,th);
-    const fill=color=>{ctx.fillStyle=color;ctx.fillRect(dx,dy,32,32);};
-    const edge=(side,sx,sy,sw,sh,th=8)=>{
-      ctx.save();ctx.translate(dx+16,dy+16);ctx.rotate(side*Math.PI/2);
-      ctx.drawImage(src,sx,sy,sw,sh,-16,-16,32,th);ctx.restore();
+
+  terrainStamp(mask,type,variant){
+    const key=mask+type+variant;
+    if(this.terrainSheets.has(key))return this.terrainSheets.get(key);
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=16;
+    const ctx=tile.getContext('2d'),image=ctx.createImageData(16,16);
+    const src=this.terrainPixels,at=this.terrainSample;
+    // Bilinear coverage at pixel centres joins convex and concave bends across chunks.
+    const field=(tag,i,j)=>{
+      const a=i<8?-1:1,b=j<8?-3:3,u=Math.abs(i-7.5)/16,v=Math.abs(j-7.5)/16;
+      return ((mask[4]===tag)*(1-u)+(mask[4+a]===tag)*u)*(1-v)
+        +((mask[4+b]===tag)*(1-u)+(mask[4+a+b]===tag)*u)*v;
     };
-    if(type==='water'){
-      fill('#3985b0');
-      // The new atlas has a small lake-border sample, not a full ocean tile.
-      // Use its water color and place the bank on the adjacent land tile.
-      if(n%13===0){ctx.fillStyle='#68a8c5';ctx.fillRect(dx+8,dy+12,8,2);}
-      return;
+    const hasWater=mask.includes('w'),hasRoad=mask.includes('p'),hasSand=mask.includes('s');
+    const shade=type==='woods'||type==='forestwall' ? .76:type==='mountain' ? .92:1;
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+      const index=4*(j*16+i),noise=((i*59+j*37+i*j*13+variant*41+i*i*17+j*j*7)%97);
+      const water=hasWater?field('w',i,j):0,road=hasRoad?field('p',i,j):0;
+      const sand=hasSand?field('s',i,j):0;
+      const grain=noise<3?9:noise>93?-8:0;
+      let r=89*shade,g=193*shade,b=53*shade;
+      const sample=(x,y)=>{
+        const k=at(x,y);
+        if(src[k+3]===255){r=src[k];g=src[k+1];b=src[k+2];}
+      };
+      if(sand>.46){r=225;g=191;b=121;}
+      if(road>.46){
+        const rim=road<.54?19:0;
+        r=194-rim;g=148-rim;b=88-rim;
+      }
+      if(water>.25){
+        if(water>.72)sample(180,96);
+        else if(water>.58){r=49;g=169;b=221;}
+        else sample(181+(i+j)%6,Math.min(107,100+Math.floor((.58-water)*19)));
+      }
+      const fleck=water>.25?0:grain;
+      image.data.set([r+fleck,g+fleck,b+fleck,255],index);
     }
-    if(type==='cliff'||type==='valleycliff'){
-      // Solid rock samples from the raised grass platform, with a cap on the upper edge.
-      fill('#72503e');patch(40,160,16,8,0,0,32,32);
-      patch(40,120,16,16,0,0,32,10);
-      patch(40,152,16,8,0,10,32,10);
-      patch(40,168,16,8,0,24,32,8);
-      return;
+    ctx.putImageData(image,0,0);
+    this.terrainSheets.set(key,tile);
+    return tile;
+  }
+
+  paintTerrainTile(ctx,x,y,dx,dy,n){
+    const mask=this.terrainArt[y][x],type=this.terrainGrid[y][x];
+    ctx.drawImage(this.terrainStamp(mask,type,n%3),dx,dy,32,32);
+    const sheet=this.textures.get('woods-terrain').getSourceImage();
+    if(type==='water'&&n%9===0&&mask==='wwwwwwwww'){
+      ctx.drawImage(sheet,226,116,16,8,dx,dy+6,32,16);
     }
-    if(['road','sand','plaza','lot'].includes(type)){
-      fill('#a88a58');
-      if(type==='sand')fill('#c4ae76');
-      if(n%5===0){ctx.fillStyle='#94784e';ctx.fillRect(dx+8,dy+18,4,2);}
-    }else{
-      fill('#60b72f');patch(48,48,16,16);
-      if(type==='woods'||type==='forestwall'){ctx.fillStyle='rgba(18,65,24,.22)';ctx.fillRect(dx,dy,32,32);}
-      if(type==='mountain'){ctx.fillStyle='rgba(95,90,75,.12)';ctx.fillRect(dx,dy,32,32);}
+    if(mask==='ggggggggg'&&n%11===0&&['mountain','woods','grass'].includes(type)){
+      const sx=type!=='grass'?224:224+16*(n%3);
+      const sy=type==='mountain'?32:type==='woods'?64:48;
+      ctx.drawImage(sheet,sx,sy,16,16,dx,dy,32,32);
     }
-    // Directional edge strips are rotated around the tile center. Corners are
-    // composed from both neighboring strips, including across chunk boundaries.
-    for(let side=0;side<4;side++){
-      if(a.shore&(1<<side))edge(side,176,104,16,8,10);
-      else if(a.cliff&(1<<side))edge(side,40,152,16,8,8);
-      else if(a.path&(1<<side)&&!['road','sand','plaza','lot'].includes(type))edge(side,48,24,16,8,6);
+  }
+
+  paintLedges(ctx,cx,cy){
+    // Draw a one-tile ribbon through cliff centres. Include the surrounding halo
+    // so the canvas clips sloping joins identically on both sides of each seam.
+    const sheet=this.textures.get('woods-terrain').getSourceImage();
+    const cell=(x,y)=>this.terrainArt[y]?.[x]?.[4];
+    for(let y=cy*16-1;y<=cy*16+16;y++)for(let x=cx*16-1;x<=cx*16+16;x++){
+      const kind=cell(x,y);
+      if(kind!=='c'&&kind!=='v')continue;
+      const vertical=kind==='v';
+      const step=dir=>{
+        for(const shift of [0,-1,1]){
+          if(cell(x+(vertical?shift:dir),y+(vertical?dir:shift))===kind)return shift;
+        }
+        return null;
+      };
+      const left=step(-1),right=step(1);
+      ctx.save();
+      ctx.translate(x*32-cx*512,y*32-cy*512);
+      if(vertical)ctx.transform(0,1,1,0,0,0);
+      for(let i=0;i<16;i++){
+        const shift=i<8?left:right;
+        const end=Math.min(i,15-i);
+        const inset=shift===null?[6,4,2,1][end]||0:0;
+        const offset=2*Math.round((shift||0)*(7.5-end));
+        const height=16-inset*2;
+        const sx=96+i;
+        ctx.drawImage(sheet,sx,160,1,16,i*2,offset+inset*2,2,height*2);
+      }
+      ctx.restore();
     }
   }
 
@@ -754,10 +812,7 @@ class WorldScene extends Phaser.Scene {
         if(type==='fence'){const vertical=this.terrain(x,y-1)==='fence'||this.terrain(x,y+1)==='fence';g.fillStyle(0x493a29);if(vertical){g.fillRect(px+10,py,12,32);g.fillStyle(0xa18151);g.fillRect(px+12,py,4,32);g.fillRect(px+8,py+8,16,8);}else{g.fillRect(px,py+10,32,13);g.fillStyle(0xa18151);g.fillRect(px,py+11,32,4);g.fillRect(px+12,py+6,7,22);}}
         if(['grass','farm','woods','mountain','sand'].includes(type)&&n%5===0&&!this.plots.has(x+','+y)){const kind=type==='woods'?(n%3===0?'mushroom':'fern'):type==='mountain'?'pebbles':type==='sand'?'reeds':['flowers','daisies','fern','clover'][n%4];const deco=this.add.image(px+8+n%16,py+12+n%13,'nature-'+kind).setDepth(-95);deco.decoKey=x+','+y;if(['flowers','daisies','fern','clover','reeds'].includes(kind)){deco.setOrigin(.5,1);deco.y+=deco.displayHeight/2;this.vegetation.set(deco.decoKey,deco);deco.once('destroy',()=>{this.vegetation.delete(deco.decoKey);this.swaying.delete(deco);});}}
         if(type!=='dock'&&type!=='fence')this.paintTerrainTile(ctx,x,y,px-i*512,py-j*512,n);
-        if(['grass','woods','sand','mountain'].includes(type)&&n%11===0){
-          const name=type==='woods'?'fungus':type==='sand'?'reed':type==='mountain'?'stone':['wildflower','sprout','bloom'][n%3];
-          ctx.drawImage(this.textures.get('scenery-'+name).getSourceImage(),px-i*512,py-j*512,32,32);
-        }
+
         if(type==='lot'){
           const l=this.buildLots.find(l=>x>=l.x&&x<l.x+l.w&&y>=l.y&&y<l.y+l.h);
           g.fillStyle(0xa99a77,.35).fillRect(px+2,py+2,28,28);
@@ -788,6 +843,7 @@ class WorldScene extends Phaser.Scene {
           const z=this.add.zone((first+x)*16,y*32+16,(x-first)*32,32);this.solidGroup.add(z);z.body.updateFromGameObject();
         }
       }
+      this.paintLedges(ctx,i,j);
       groundTex.refresh();this.chunks.set(id,Object.assign(this.children.list.slice(firstChild),{ground}));
     }
     for(const [id,objects] of this.chunks) if(!needed.has(id)){
