@@ -624,9 +624,49 @@ class WorldScene extends Phaser.Scene {
   gain(skill){
     const xp=this.story.xp;
     xp[skill]=(xp[skill]||0)+1;
-    if(xp[skill]%5===0)this.floatReward(this.player.x,this.player.y,skill+' Lv '+this.level(skill));
+    if(xp[skill]%5===0){
+      this.floatReward(this.player.x,this.player.y,skill+' Lv '+this.level(skill));
+      if(this.level(skill)===3&&!this.story.perks[skill])this.notice(skill+' path unlocked in Journal › Skills');
+    }
   }
   level(skill){return 1+Math.floor((this.story.xp[skill]||0)/5);}
+  perk(skill){return this.story.perks[skill]||'';}
+  skillPaths(){
+    return {
+      Farming:[['Harvest Moon','Harvest one extra crop.'],['Seedkeeper','Harvests return an extra seed.']],
+      Forestry:[['Lumberjack','Trees give two extra wood.'],['Forager','Trees may uncover seeds.']],
+      Mining:[['Delver','Mine actions cost one less energy.'],['Prospector','Mine routes give one extra basic material.']],
+      Fishing:[['Angler','Land one extra fish.'],['Stillwater','The catch zone is wider.']],
+      Crafting:[['Careful Hands','Recipes costing five materials refund one.'],['Artisan','Placing a new decoration earns 8 G.']],
+      Friendship:[['Good Neighbor','Completed requests earn 25% more gold.'],['Listener','First daily conversations restore 5 energy.']]
+    };
+  }
+  requestFor(name){
+    return {
+      Mara:{title:'Market basket',need:{carrot:3},reward:60,text:'Three carrots would prove the farm road is working again.'},
+      Jun:{title:'Strong joints',need:{wood:8,copper:2},reward:75,text:'I need straight timber and copper straps for the shop benches.'},
+      Elias:{title:'Neighbors counted',need:{friendship:3},reward:100,text:'Speak with three townsfolk until they know you well enough to be counted.'},
+      Ada:{title:'A proper supper',need:{fish:2,turnip:2},reward:85,text:'Fresh fish and turnips might convince travelers to stay the night.'},
+      Finn:{title:'River survey',need:{fish:4},reward:70,text:'Four catches will tell me whether the river is recovering.'},
+      Rowan:{title:'Workshop footing',need:{stone:8,iron:2},reward:95,text:'The old workshop needs stone footings and iron braces.'}
+    }[name];
+  }
+  requestReady(name){
+    const q=this.requestFor(name);if(!q)return false;
+    return Object.entries(q.need).every(([key,n])=>key==='friendship'
+      ?Object.values(this.story.friends).filter(value=>value>=2).length>=n
+      :(this.bag[key]||0)>=n);
+  }
+  completeRequest(name){
+    const q=this.requestFor(name);if(!q||this.story.requests[name]||!this.requestReady(name))return false;
+    for(const [key,n] of Object.entries(q.need))if(key!=='friendship')this.bag[key]-=n;
+    const bonus=this.perk('Friendship')==='Good Neighbor'?Math.ceil(q.reward*.25):0;
+    this.money+=q.reward+bonus;this.story.requests[name]=this.day;
+    this.story.friends[name]=(this.story.friends[name]||0)+2;
+    for(let i=0;i<3;i++)this.gain('Friendship');
+    this.saveFarm();this.refreshFarmUI();return true;
+  }
+  renown(){return Object.keys(this.story.requests).length;}
   initJournal(){
     const host=document.getElementById('game'),button=document.createElement('button'),d=document.createElement('dialog');
     this.book=d;
@@ -734,7 +774,7 @@ class WorldScene extends Phaser.Scene {
     ][Math.floor(this.story.depth/4)%3];
   }
   routes(){
-    const cost=Math.max(3,7-this.level('Mining'));
+    const cost=Math.max(2,7-this.level('Mining')-(this.perk('Mining')==='Delver'?1:0));
     const {key,tier,wait}=this.seam();
     const region=this.mineRegion().name;
     const list=[['Creek',region==='Fern Hollow'?cost-1:cost,{stone:3}]];
@@ -774,6 +814,7 @@ class WorldScene extends Phaser.Scene {
     if(this.energy<cost)return;
     this.energy-=cost;
     for(const [key,n] of Object.entries(loot))this.bag[key]=(this.bag[key]||0)+n;
+    if(this.perk('Mining')==='Prospector')this.bag.stone++;
     this.story.depth++;this.gain('Mining');this.saveFarm();this.refreshFarmUI();
   }
   toolArea(x,y,tool){
@@ -819,7 +860,11 @@ class WorldScene extends Phaser.Scene {
       btn(title+' · '+entries.map(([k,n])=>n+' '+k).join(' + '),()=>{
         if(entries.some(([k,n])=>(b[k]||0)<n))return;
         for(const [k,n] of entries)b[k]-=n;
-        act();this.gain('Crafting');finish(title+' complete.');
+        act();
+        const spent=entries.reduce((sum,[,n])=>sum+n,0);
+        let refund='';
+        if(this.perk('Crafting')==='Careful Hands'&&spent>=5){b[entries[0][0]]++;refund=' Careful Hands returned 1 '+entries[0][0]+'.';}
+        this.gain('Crafting');finish(title+' complete.'+refund);
       },entries.some(([k,n])=>(b[k]||0)<n));
     };
     const season=['Spring','Summer','Autumn','Winter'][this.season()];
@@ -837,19 +882,43 @@ class WorldScene extends Phaser.Scene {
       btn('Retreat',()=>{this.fight=null;d.close();});
       return;
     }
-    for(const tab of ['Story','Craft','Mines','Fish','Market','Calendar','People'])btn(tab,()=>this.journal(tab),page===tab);
+    for(const tab of ['Story','Skills','Craft','Mines','Fish','Market','Calendar','People'])btn(tab,()=>this.journal(tab),page===tab);
     if(note)line(note,'h3');
     if(page==='Story'){
       line('The lantern road','h2');
       line(!s.style?'Elias left a letter. “The flood took the mill. If we mend the empty cottage, my sister Jun will bring her tools home.” Chop two trees and break two rocks. Pick a finish below.':
         !s.met?'Find Jun at the restored cottage in southwest town (132, 96), south of the old store. Speak to her before 18:00.':
         !s.beacon?'Jun found the old ferry bell. Craft a torch, reach mine floor 3 and bring 1 crystal and 1 torch to Elias in the Community Hall, the mayor’s office (155, 78).':
-        !s.shed?'The ferry lantern shines again. Build a shed from Craft while standing on clear farmland.':'Hearthwood has a working ferry light and a new carpenter. Try extending your home.');
+        !s.shed?'The ferry lantern shines again. Build a shed from Craft while standing on clear farmland.':
+        this.renown()<3?'The road is open. Help three residents so Elias can charter a weekly river market.':
+        !s.charter?'Three neighbors support the plan. Meet Elias in the mayor’s office to sign the market charter.':
+        this.renown()<6?'The river market is open. Finish the remaining town requests to restore Hearthwood’s reputation.':
+        'Lantern Road is bright again. Every resident has helped rebuild Hearthwood.');
       if(!s.style)for(const style of ['Honey oak','Blue slate','Rosewood'])recipe('Restore carpentry · '+style,{wood:10,stone:6},()=>{s.style=style;this.restoreShop();});
       if(room==='COMMUNITY HALL'&&s.met&&!s.beacon)recipe('Light the beacon • earn 80 G',{crystal:1,torch:1},()=>{s.beacon=true;this.money+=80;});
+      if(room==='COMMUNITY HALL'&&s.beacon&&this.renown()>=3&&!s.charter)btn('Sign river-market charter · earn 120 G',()=>{s.charter=true;this.money+=120;finish('Elias stamped the charter. Mara now offers market prices.');});
+      if(s.met){
+        line('Town requests','h3');
+        for(const name of ['Mara','Jun','Elias','Ada','Finn','Rowan']){
+          const q=this.requestFor(name),done=s.requests[name];
+          line(done?'✓ '+name+' · '+q.title:name+' · '+q.title+' · '+Object.entries(q.need).map(([k,n])=>n+' '+k).join(', '),'div');
+        }
+        line('Visit each person to hear their request and turn it in. Requests build friendship and the town economy.');
+      }
       for(const k of ['Farming','Forestry','Mining','Fishing','Crafting','Friendship'])line(k+'   Lv '+this.level(k)+' · '+((s.xp[k]||0)%5)+'/5','div');
-      line('Every five actions earns a level. Mining and fishing reduce energy costs. Farming and forestry increase yields.');
+      line('Every five actions earns a level. Reach level 3 to choose a specialty in Skills.');
       btn(this.ambience?'Mute ambience':'Enable breeze sounds',()=>{this.toggleBreeze();this.journal();});
+    }
+    if(page==='Skills'){
+      line('Skill paths','h2');
+      line('At level 3, choose one permanent specialty for each skill. Your choice changes several connected systems.');
+      for(const [skill,paths] of Object.entries(this.skillPaths())){
+        const chosen=this.perk(skill),level=this.level(skill);
+        line(skill+' · level '+level+(chosen?' · '+chosen:''),'h3');
+        if(chosen)line(paths.find(([name])=>name===chosen)?.[1]||'','div');
+        else if(level<3)line('Unlocks at level 3 · '+Math.max(0,10-(s.xp[skill]||0))+' actions remaining','div');
+        else for(const [name,description] of paths)btn(name+' · '+description,()=>{s.perks[skill]=name;finish(name+' chosen for '+skill+'.','Skills');});
+      }
     }
     if(page==='Craft'){
       const next=this.metals()[s.rank];
@@ -874,7 +943,7 @@ class WorldScene extends Phaser.Scene {
         !room&&this.terrain(x,y)==='farm'&&!this.plots.has(id)&&!this.resources.has(id)&&!this.inShed(x,y)&&!(x>=45&&x<=52&&y>=28&&y<=33)){
         for(const [type,cost] of Object.entries(costs)){
           if(indoor&&['Torch','Hay bale','Scarecrow'].includes(type))continue;
-          recipe('Place '+type,cost,()=>{s.tiles[pos]=type;this.paintDecor(pos,type);});
+          recipe('Place '+type,cost,()=>{s.tiles[pos]=type;this.paintDecor(pos,type);if(this.perk('Crafting')==='Artisan')this.money+=8;});
         }
       }else line('Find clear farm soil or move toward the middle of your house, studio or shed.');
       if(!s.met)line('Meet Jun to unlock construction.');
@@ -897,7 +966,7 @@ class WorldScene extends Phaser.Scene {
       }
     }
     if(page==='Mines'){
-      const floor=s.depth+1,cost=Math.max(3,7-this.level('Mining'));
+      const floor=s.depth+1,cost=Math.max(2,7-this.level('Mining')-(this.perk('Mining')==='Delver'?1:0));
       const region=this.mineRegion().name;
       line(region+' · Floor '+floor,'h2');
       line({'Fern Hollow':'Creek costs 1 less energy.','Copper Run':'Rubble gives 2 extra stone.','Glass Grotto':'Geodes give 1 extra crystal.'}[region]);
@@ -938,28 +1007,31 @@ class WorldScene extends Phaser.Scene {
       else if(!near||this.insideHome)line('Stand within two tiles of water outdoors.');
       else{
         const cost=Math.max(1,4-this.level('Fishing'));
+        const half=this.perk('Fishing')==='Stillwater'?18:12;
         line('Reel in while the float crosses the green band. Misses cost no energy.');
-        const strip=line('','div');strip.style.cssText='height:18px;background:linear-gradient(90deg,#537f90 38%,#88c653 38% 62%,#537f90 62%);overflow:hidden';
+        const strip=line('','div');strip.style.cssText='height:18px;background:linear-gradient(90deg,#537f90 '+(50-half)+'%,#88c653 '+(50-half)+'% '+(50+half)+'%,#537f90 '+(50+half)+'%);overflow:hidden';
         const float=document.createElement('div');float.style.cssText='height:18px;width:6px;background:#fff0ae';strip.append(float);
         const start=performance.now();
         const at=()=>50+48*Math.sin((performance.now()-start)/490-1.57);
         const tick=()=>{if(!d.open||!strip.isConnected)return;float.style.marginLeft=at()+'%';requestAnimationFrame(tick);};tick();
         btn('Reel in · '+cost+' energy',()=>{
-          if(Math.abs(at()-50)>12)return finish('The fish slipped away.');
-          this.energy-=cost;b.fish+=this.weather()==='Rain'?2:1;this.gain('Fishing');finish('Catch landed! Sell it at Market.');
+          if(Math.abs(at()-50)>half)return finish('The fish slipped away.');
+          this.energy-=cost;b.fish+=(this.weather()==='Rain'?2:1)+(this.perk('Fishing')==='Angler'?1:0);this.gain('Fishing');finish('Catch landed! Sell it at Market.');
         },this.energy<cost);
       }
     }
     if(page==='Market'){
       line('Mara’s seed delivery','h2');
-      line('Choose the variety planted by the seed slot. Carrots and turnips use their own packets. Water for three days. Sell extra produce here.');
+      line('Choose the variety planted by the seed slot. Carrots and turnips use their own packets. Water for three days. Sell extra produce here.'+(s.charter?' Charter prices are active: seeds cost less and produce sells for more.':''));
       for(const [key,price] of Object.entries({radish:3,carrot:6,turnip:8})){
         const seed=key==='radish'?'seeds':key+'Seed';
-        btn('Buy '+key+' · '+price+' G',()=>{this.money-=price;b[seed]++;finish('Packet delivered.');},this.money<price);
+        const cost=s.charter?Math.max(1,Math.floor(price*.8)):price;
+        btn('Buy '+key+' · '+cost+' G',()=>{this.money-=cost;b[seed]++;finish('Packet delivered.');},this.money<cost);
         btn(key+' × '+b[seed]+(s.seed===key?' ✓':' • select'),()=>{s.seed=key;finish('Selected '+key);},s.seed===key);line('','div');
       }
       for(const [key,price] of Object.entries({carrot:21,turnip:26,fish:16,crystal:30,copper:7,iron:16,silver:32,cobalt:55,adamantite:95})){
-        btn('Sell '+b[key]+' '+key+' · '+price*b[key]+' G',()=>{this.money+=price*b[key];b[key]=0;finish('Sold.');},!b[key]);
+        const value=Math.floor(price*(s.charter?1.15:1))*b[key];
+        btn('Sell '+b[key]+' '+key+' · '+value+' G',()=>{this.money+=value;b[key]=0;finish('Sold.');},!b[key]);
       }
     }
     if(page==='Calendar'){
@@ -972,6 +1044,7 @@ class WorldScene extends Phaser.Scene {
       line('Rain waters crops and doubles catches. Snow insulates crops but they still need water.');
     }
     if(page==='People'){
+      line('Town renown · '+this.renown()+'/6'+(s.charter?' · River market chartered':''),'h2');
       for(const [who,place] of Object.entries({Mara:'Store',Jun:'Carpentry',Elias:'Mayor’s office · Community Hall',Ada:'Inn',Finn:'Fishing shack',Rowan:'Workshop'})){
         if(who==='Jun'&&!s.style)continue;
         line(who+' · '+place+' · '+(who==='Ada'?'12–23':who==='Finn'?'05–16':'06–18')+' h · '+(s.friends[who]||0)+' ♥','div');
@@ -985,13 +1058,23 @@ class WorldScene extends Phaser.Scene {
       line(name==='Jun'?'I moved into the loft. My plans for your shed and studio are in Craft.':lines[0]);
       const reply=(msg,gift=false)=>{
         if(gift){b.radish--;s.gifts[name]=this.day;}
-        if(gift||s.talk[name]!==this.day){s.friends[name]=(s.friends[name]||0)+1;this.gain('Friendship');}
+        const first=s.talk[name]!==this.day;
+        if(gift||first){s.friends[name]=(s.friends[name]||0)+1;this.gain('Friendship');}
+        if(first&&this.perk('Friendship')==='Listener')this.energy=Math.min(100,this.energy+5);
         s.talk[name]=this.day;finish(msg);
       };
       btn('What happened here?',()=>reply(memories[name]));
       btn('How can I help?',()=>reply(name==='Jun'?'Find a crystal on floor three. Elias needs a torch too.':name==='Elias'&&s.beacon?'The light is back. I saw a boat last night.':lines[1]));
       btn('Give a radish',()=>reply('For me? I’ll save half for supper.',true),!b.radish||s.gifts[name]===this.day);
       if(s.friends[name]>=3)btn('Share a quiet moment',()=>reply(name==='Finn'?'Come back in rain. Fish gather in pairs by the reeds.':'I used to think about leaving. Now I look forward to your visits.'));
+      const q=this.requestFor(name);
+      if(q&&!s.requests[name]){
+        line(q.title,'h3');line(q.text);
+        line('Needed · '+Object.entries(q.need).map(([key,n])=>n+' '+key).join(', ')+' · Reward '+q.reward+' G');
+        btn(this.requestReady(name)?'Complete request':'Still gathering',()=>{
+          if(this.completeRequest(name))this.journal('Talk',q.title+' complete. The town feels a little more alive.',person);
+        },!this.requestReady(name));
+      }else if(q)line('✓ '+q.title+' completed','div');
       if(name==='Elias')btn('Mayor’s office',()=>this.journal());
       if(name==='Mara')btn('Browse seeds',()=>this.journal('Market'));
       if(name==='Jun')btn('View plans',()=>this.journal('Craft'));
@@ -1075,15 +1158,18 @@ class WorldScene extends Phaser.Scene {
   seedKey(){return this.story.seed==='radish'?'seeds':this.story.seed+'Seed';}
   harvest(p){
     const kind=p.kind||'radish';
-    this.bag[kind]+=1+Math.min(2,Math.floor(this.level('Farming')/3));
+    this.bag[kind]+=1+Math.min(2,Math.floor(this.level('Farming')/3))+(this.perk('Farming')==='Harvest Moon'?1:0);
     if(kind==='radish')this.bag.seeds++;
+    if(this.perk('Farming')==='Seedkeeper')this.bag[kind==='radish'?'seeds':kind+'Seed']++;
     this.gain('Farming');p.crop=false;p.age=0;
     return kind;
   }
   initFarm(){
     this.resources=new Map();this.plotViews=new Map();this.damage=new Map();
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
-    this.story={rank:0,tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},...save.story};this.damage=new Map(save.damage||[]);this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
+    this.story={rank:0,tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},perks:{},requests:{},...save.story};
+    this.story.perks=this.story.perks||{};this.story.requests=this.story.requests||{};this.story.friends=this.story.friends||{};this.story.xp=this.story.xp||{};
+    this.damage=new Map(save.damage||[]);this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
     this.money=Math.max(0,Number(save.money)||0);this.sellItems={4:{key:'seeds',name:'Radish seeds',price:3},6:{key:'wood',name:'Wood',price:2},7:{key:'stone',name:'Stone',price:3},8:{key:'radish',name:'Radish',price:15},
       9:{key:'carrot',name:'Carrot',price:21},10:{key:'turnip',name:'Turnip',price:26},
       11:{key:'carrotSeed',name:'Carrot seeds',price:6},12:{key:'turnipSeed',name:'Turnip seeds',price:8}};
@@ -1257,7 +1343,9 @@ class WorldScene extends Phaser.Scene {
       this.energy-=cost;r.hp-=[1,2,3,4,6,8][this.story.rank];this.damage.set(key,r.hp);
       if(r.hp>0){this.saveFarm();this.refreshFarmUI();this.tweens.add({targets:r.sprite,angle:3,duration:65,yoyo:true,repeat:1,onComplete:()=>{if(r.sprite.scene)r.sprite.setAngle(0);}});this.notice(Math.ceil(r.hp/[1,2,3,4,6,8][this.story.rank])+' hits left');return;}
       this.removed.add(key);this.damage.delete(key);this.resources.delete(key);this.solidGroup.remove(r.body,false,false);r.body.destroy();r.sprite.destroy();
-      const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5+Math.min(4,this.level('Forestry')-1):3;this.gain(r.kind==='tree'?'Forestry':'Mining');this.bag[item]+=amount;this.notice('+'+amount+' '+item);this.floatReward(hitX,hitY,'+'+amount+' '+item);
+      const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5+Math.min(4,this.level('Forestry')-1)+(this.perk('Forestry')==='Lumberjack'?2:0):3;this.gain(r.kind==='tree'?'Forestry':'Mining');this.bag[item]+=amount;
+      let found='';if(r.kind==='tree'&&this.perk('Forestry')==='Forager'&&(this.day+x+y)%3===0){this.bag.seeds++;found=', +1 seed';}
+      this.notice('+'+amount+' '+item+found);this.floatReward(hitX,hitY,'+'+amount+' '+item);
     }else if(this.terrain(x,y)!=='farm'){return this.notice('Choose a farm tile.');}
     else if(x>=45&&x<=51&&y>=28&&y<=32){return this.notice('Keep the farmhouse clear.');}
     else if(tool===2){if(p)return this.notice('Already tilled.');this.plots.set(key,{wet:false,crop:false,age:0});this.notice('Soil tilled.');}
