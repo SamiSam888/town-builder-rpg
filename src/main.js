@@ -664,6 +664,55 @@ class WorldScene extends Phaser.Scene {
     return 'grass';
   }
 
+  paintTerrainTile(ctx,x,y,dx,dy,n){
+    const src=this.textures.get('new-terrain').getSourceImage(),type=this.terrain(x,y);
+    const draw=(sx,sy,flipX=false,flipY=false)=>{
+      ctx.save();ctx.translate(dx+(flipX?32:0),dy+(flipY?32:0));ctx.scale(flipX?-1:1,flipY?-1:1);
+      ctx.drawImage(src,sx,sy,32,32,0,0,32,32);ctx.restore();
+    };
+    const cliff=t=>t==='cliff'||t==='valleycliff';
+    const wet=t=>t==='water'||t==='dock';
+    const dirt=t=>['road','sand','plaza','lot'].includes(t);
+    const N=this.terrain(x,y-1),S=this.terrain(x,y+1),W=this.terrain(x-1,y),E=this.terrain(x+1,y);
+    if(cliff(type)){
+      const north=cliff(N),south=cliff(S),west=cliff(W),east=cliff(E);
+      // Atlas lower section: grass cap, grass lip, exposed stone and stone foot.
+      if(!north&&south)draw(32,448);
+      else if(north&&south)draw(32,544);
+      else if(north&&!south)draw(32,576);
+      else draw(32,512);
+      if(!west&&east)draw(0,north?(south?544:576):512);
+      else if(west&&!east)draw(64,north?(south?544:576):512);
+      return;
+    }
+    if(type==='water'){
+      // Water atlas is a second copy of the transition layout, 224px lower.
+      const l=!wet(W),r=!wet(E),u=!wet(N),d=!wet(S);
+      if(u&&l)draw(32,256);else if(u&&r)draw(32,256,true);
+      else if(d&&l)draw(32,256,false,true);else if(d&&r)draw(32,256,true,true);
+      else if(u)draw(128,288);else if(d)draw(128,288,false,true);
+      else if(l)draw(0,288);else if(r)draw(0,288,true);
+      else draw(32,224);
+      return;
+    }
+    if(dirt(type)){
+      // Solid earth from the atlas; grass transitions are painted on the grass side.
+      draw(224,192);
+      return;
+    }
+    const l=dirt(W),r=dirt(E),u=dirt(N),d=dirt(S);
+    if(u&&l)draw(32,32);else if(u&&r)draw(32,32,true);
+    else if(d&&l)draw(32,32,false,true);else if(d&&r)draw(32,32,true,true);
+    else if(u)draw(128,64);else if(d)draw(128,64,false,true);
+    else if(l)draw(0,64);else if(r)draw(0,64,true);
+    else if(cliff(S))draw(32,512);
+    else if(cliff(E))draw(64,480);
+    else if(cliff(W))draw(0,480);
+    else draw(n%7===0?64:32,n%7===0?192:0);
+    if(type==='woods'||type==='forestwall'){ctx.fillStyle='rgba(22,65,35,.20)';ctx.fillRect(dx,dy,32,32);}
+    if(type==='mountain'){ctx.fillStyle='rgba(100,95,85,.12)';ctx.fillRect(dx,dy,32,32);}
+  }
+
   streamChunks() {
     const cx=Math.floor(this.player.x/512),cy=Math.floor(this.player.y/512);
     const key=cx+','+cy;
@@ -690,18 +739,7 @@ class WorldScene extends Phaser.Scene {
         if(type==='forestwall'){if(x%2===0&&y%2===0)this.drawTree(px+16,py+16);}
         if(type==='fence'){const vertical=this.terrain(x,y-1)==='fence'||this.terrain(x,y+1)==='fence';g.fillStyle(0x493a29);if(vertical){g.fillRect(px+10,py,12,32);g.fillStyle(0xa18151);g.fillRect(px+12,py,4,32);g.fillRect(px+8,py+8,16,8);}else{g.fillRect(px,py+10,32,13);g.fillStyle(0xa18151);g.fillRect(px,py+11,32,4);g.fillRect(px+12,py+6,7,22);}}
         if(['grass','farm','woods','mountain','sand'].includes(type)&&n%5===0&&!this.plots.has(x+','+y)){const kind=type==='woods'?(n%3===0?'mushroom':'fern'):type==='mountain'?'pebbles':type==='sand'?'reeds':['flowers','daisies','fern','clover'][n%4];const deco=this.add.image(px+8+n%16,py+12+n%13,'nature-'+kind).setDepth(-95);deco.decoKey=x+','+y;if(['flowers','daisies','fern','clover','reeds'].includes(kind)){deco.setOrigin(.5,1);deco.y+=deco.displayHeight/2;this.vegetation.set(deco.decoKey,deco);deco.once('destroy',()=>{this.vegetation.delete(deco.decoKey);this.swaying.delete(deco);});}}
-        if(['grass','farm','woods','road','water','sand','mountain','cliff','valleycliff','forestwall','plaza','lot'].includes(type)){
-          const src=this.textures.get('new-terrain').getSourceImage();
-          const dx=px-i*512,dy=py-j*512;
-          let sx=48,sy=16;
-          if(type==='water'){sx=48;sy=240;}
-          else if(['road','sand','plaza','lot'].includes(type)){sx=16;sy=16;}
-          else if(type==='cliff'||type==='valleycliff'){sx=32;sy=560;}
-          else if(n%9===0){sx=48;sy=208;}
-          ctx.drawImage(src,sx,sy,16,16,dx,dy,32,32);
-          if(type==='woods'||type==='forestwall'){ctx.fillStyle='rgba(22,65,35,.20)';ctx.fillRect(dx,dy,32,32);}
-          if(type==='mountain'){ctx.fillStyle='rgba(100,95,85,.18)';ctx.fillRect(dx,dy,32,32);}
-        }
+        if(type!=='dock'&&type!=='fence')this.paintTerrainTile(ctx,x,y,px-i*512,py-j*512,n);
         if(['grass','woods','sand','mountain'].includes(type)&&n%11===0){
           const name=type==='woods'?'fungus':type==='sand'?'reed':type==='mountain'?'stone':['wildflower','sprout','bloom'][n%3];
           ctx.drawImage(this.textures.get('scenery-'+name).getSourceImage(),px-i*512,py-j*512,32,32);
