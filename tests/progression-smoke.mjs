@@ -110,8 +110,7 @@ assert.equal(newcomer.story.friends.Mara,1);
 assert.deepEqual(newcomer.story.activeRequests,{});
 const choices=new Map();
 newcomer.conversation(['Mara'],greeting,()=>({setAttribute(){}}),(label,act)=>choices.set(label,act));
-choices.get('How can I help?')();
-assert.equal(newcomer.story.activeRequests.Mara,true);
+assert.ok(!choices.has('How can I help?'));
 newcomer.day=2;
 newcomer.talkToNPC('Mara',[]);
 assert.ok(newcomer.message!==greeting);
@@ -121,8 +120,8 @@ assert.ok(!newcomer.story.cottagePlan);
 newcomer.day=4;
 newcomer.talkToNPC('Elias',[]);
 const resumed=game(JSON.parse(storage.getItem('hearthwood-farm-v1')));
-assert.ok(resumed.story.cottagePlan);
-assert.ok(resumed.story.activeRequests.Mara);
+assert.ok(!resumed.story.cottagePlan);
+resumed.story.activeRequests.Mara=true; // older accepted request
 resumed.bag.carrot=3;
 assert.ok(resumed.completeRequest('Mara'));
 assert.ok(!resumed.story.activeRequests.Mara);
@@ -156,10 +155,11 @@ ui.journal();
 assert.ok(!visible().includes('Restore carpentry'));
 assert.ok(visible().includes('All pages'));
 ui.book.open=false;
+ui.story.activeRequests.Mara=true;
 ui.talkToNPC('Mara',[]);
 assert.ok(ui.book.talking);
 assert.ok(!visible().includes('Skills'));
-nodes.find(el=>el.textContent==='How can I help?').onclick();
+nodes.find(el=>el.textContent==='Remind me · Market basket').onclick();
 assert.ok(visible().includes('Three carrots'));
 ui.journal();
 assert.ok(!ui.book.talking);
@@ -181,7 +181,7 @@ function welcomeScene(reducedMotion){
   scene.character.name='Willow';
   scene.settings.reducedMotion=reducedMotion;
   Object.assign(scene,{book,player:{x:1,y:1,setDepth(){}},playerArt:{play(){}},input:{keyboard:{}},
-    cameras:{main:{centerOn(){}}},add:{sprite:()=>sprite},tweens:{killTweensOf(){},add(t){scene.motion=t;}}});
+    cameras:{main:{centerOn(){},fadeIn(){}}},add:{sprite:()=>sprite},tweens:{killTweensOf(){},add(t){scene.motion=t;}}});
   scene.farmWelcome();
   assert.ok(book.open);
   assert.ok(visible().includes('Willow'));
@@ -190,6 +190,9 @@ function welcomeScene(reducedMotion){
 }
 const intro=welcomeScene(false);
 assert.equal(intro.motion.duration,1500);
+nodes[2].onclick();
+assert.ok(visible().includes('flood'));
+nodes[2].onclick();
 nodes[2].onclick();
 assert.ok(visible().includes('overnight'));
 nodes[2].onclick();
@@ -210,3 +213,48 @@ assert.ok(skipped.story.welcomed);
 assert.ok(!skipped.story.firstPlant);
 assert.equal(skipped.book.open,false);
 console.log('farm welcome and skip checks passed');
+
+const farm=game({day:5,bag:{carrot:30},story:{perks:{Farming:'Harvest Moon'}}});
+assert.equal(farm.firstChapter(),'explore');
+assert.equal(farm.startSoilTrial(),false);
+farm.day=6;
+assert.equal(farm.firstChapter(),'invited');
+assert.ok(farm.settlingTip().includes('Old General Store'));
+Object.assign(farm,{book:{open:false},inventoryPanel:{style:{}},journal(){}});
+farm.talkToNPC('Mara',[]);
+farm.talkToNPC('Mara',[]);
+assert.equal(farm.bag.carrotSeed,20);
+assert.equal(farm.story.seed,'carrot');
+assert.equal(farm.story.soilTrial.count,0);
+farm.harvest({kind:'turnip',crop:true,age:3});
+for(let i=0;i<19;i++)farm.harvest({kind:'carrot',crop:true,age:3});
+farm.bag.carrot=0;
+farm.saveFarm();
+const field=game(JSON.parse(storage.getItem('hearthwood-farm-v1')));
+assert.equal(field.story.soilTrial.count,19);
+assert.equal(field.firstChapter(),'growing');
+field.harvest({kind:'carrot',crop:true,age:3});
+assert.equal(field.firstChapter(),'ruins');
+Object.setPrototypeOf(field,SceneUI.prototype);
+let focus=[];
+field.settings.reducedMotion=true;
+const dialog=new Element();
+dialog.classList.add=()=>{};
+dialog.replaceChildren=(...items)=>nodes.splice(0,nodes.length,...items);
+dialog.close=()=>{dialog.open=false;};
+Object.assign(field,{book:dialog,cottage:{x:4224,y:3132},player:{x:110,y:50,body:{setVelocity(){}}},
+  input:{keyboard:{}},tileCursor:{setVisible(){}},doorHint:{setVisible(){}},tweens:{killTweensOf(){}},
+  cameras:{main:{stopFollow(){},centerOn(x,y){focus=[x,y];},startFollow(){}}},
+  add:{sprite(){return {setOrigin(){return this},setScale(){return this},setTint(){return this},setDepth(){return this},play(){},destroy(){}}}},
+  streamChunks(){}});
+field.showRuins();
+assert.ok(dialog.open);
+assert.equal(focus[0],4224);
+for(let i=0;i<3;i++)nodes[2].onclick();
+assert.ok(visible().includes('new store'));
+nodes[2].onclick();nodes[2].onclick();
+assert.deepEqual(focus,[110,50]);
+assert.ok(!dialog.open);
+assert.ok(game(JSON.parse(storage.getItem('hearthwood-farm-v1'))).story.cottagePlan);
+assert.equal(game({day:8,story:{style:'Rosewood'}}).firstChapter(),'restoration');
+console.log('Chapter one checks passed');

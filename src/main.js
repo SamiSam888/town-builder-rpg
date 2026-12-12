@@ -344,15 +344,28 @@ class WorldScene extends Phaser.Scene {
     this.facing='right';
     this.playerArt.play('idle-base-right');
     this.cameras.main.centerOn(x,y);
+    const arrival=[this.playerArt,this.playerShadow,this.playerAccessory].filter(Boolean);
+    if(!still){
+      this.cameras.main.fadeIn(550);
+      for(const part of arrival)part.x=112;this.playerArt.play('walk-base-left');
+      this.tweens.add({targets:arrival,x:0,duration:1000,onComplete:()=>this.playerArt.play('idle-base-right')});
+    }
     this.input.keyboard.enabled=false;this.input.enabled=false;
     const pages=[
       'You must be '+this.character.name+'! I’m Mara. I run the little shop down the road. Welcome to your farm.',
+      'Before the flood, this road was lined with produce carts. Now most families are scraping by. Some weeks my shelves are nearly bare.',
+      'People say the river washed the goodness out of these fields. I’m glad someone’s here to give them a chance. Take a few days to settle in.',
       'See that box beside the house? Put your harvest there. I’ll collect it overnight and pay you in the morning.',
       'I packed 20 radish seeds for you. Let’s start with just one. I’ll leave the hoe in your hands.',
       'Click the grass beside the path to till it. Plant a seed there, then water it. You can check your journal anytime with J.'
     ];
     let page=0,done=false;
-    const stop=()=>this.tweens.killTweensOf(mara);
+    const stop=()=>{
+      this.tweens.killTweensOf(mara);
+      for(const part of arrival)this.tweens.killTweensOf(part);
+      for(const part of arrival)part.x=0;
+      this.playerArt.play('idle-base-right');
+    };
     const arrive=()=>{
       stop();mara.x=x+64;mara.play('idle-base-left');
     };
@@ -488,6 +501,7 @@ class WorldScene extends Phaser.Scene {
     }
     if(!report.items.length){const empty=document.createElement('p');empty.textContent='No items shipped.';this.reportBody.append(empty);}
     const total=document.createElement('p');total.textContent='TOTAL: '+report.total+' G';total.style.cssText='font-weight:bold;font-size:16px;';this.reportBody.append(total);
+    if(this.day===6&&this.firstChapter()==='invited')this.reportBody.prepend(titleElement('p','','A note from Mara · “Can you visit my shop? I have an idea for the farm.” Open Journal (J) for directions.'));
     this.reportPanel.style.display='flex';
   }
   openShipping(){
@@ -699,9 +713,75 @@ class WorldScene extends Phaser.Scene {
     this.nearestResident=nearest;
     if(nearest)nearest.hint.setPosition(nearest.sprite.x,nearest.sprite.y-54).setVisible(true);
   }
-  canDiscussCottage(){
+  firstChapter(){
     const s=this.story;
-    return !s.style&&!s.cottagePlan&&this.day>=4&&Object.keys(s.talk).length>=2;
+    if(s.style||s.cottagePlan||s.met||s.beacon)return 'restoration';
+    if(s.soilTrial)return s.soilTrial.count>=20?'ruins':'growing';
+    return this.day>=6?'invited':'explore';
+  }
+  startSoilTrial(){
+    if(this.firstChapter()!=='invited')return false;
+    this.story.soilTrial={count:0};
+    this.bag.carrotSeed+=20;
+    this.story.seed='carrot';
+    this.story.firstPlant=false;
+    return true;
+  }
+  showRuins(){
+    const d=this.book,camera=this.cameras.main;
+    const x=this.cottage.x,y=this.cottage.y;
+    this.player.body.setVelocity(0,0);
+    this.input.keyboard.enabled=false;this.input.enabled=false;
+    camera.stopFollow();
+    this.streamChunks(x,y);
+    camera.centerOn(x,y+20);
+    this.tileCursor.setVisible(false);this.doorHint.setVisible(false);
+    const actor=(offset,dir,tint)=>this.add.sprite(x+offset,y+39,'character-base','idle-base-'+dir+'-0')
+      .setOrigin(.5,.84).setScale(1.25).setTint(tint).setDepth(y+60);
+    const mara=actor(-33,'right',0xe6b18c),farmer=actor(33,'left',this.character.tint);
+    farmer.play('idle-base-left');mara.play('idle-base-right');
+    if(!this.settings.reducedMotion){
+      camera.fadeIn(350);
+      mara.x=x-144;mara.play('walk-base-right');
+      this.tweens.add({targets:mara,x:x-33,duration:950,onComplete:()=>mara.play('idle-base-right')});
+    }
+    const pages=[
+      'Twenty carrots, '+this.character.name+'. Look at the color of them! Wait until I tell everyone what that soil can still do.',
+      'Come see something. This used to be Jun’s carpentry shop. I’d hear her saw start up before I’d even put the kettle on.',
+      'The flood tore out the benches. Jun left to find work, and I’ve been selling what little we have from a shop with a leaking roof.',
+      'If we fix this place, Jun could come home. We could build a new store together, with a proper counter for your harvest.',
+      'I’ll write to Jun. When you’re ready, bring together 10 wood and 6 stone. I’ve put the workshop plans in your journal.'
+    ];
+    let page=0,done=false;
+    const finish=()=>{
+      if(done)return;
+      done=true;d.oncancel=null;d.onkeydown=null;
+      this.tweens.killTweensOf(mara);mara.destroy();farmer.destroy();
+      this.story.cottagePlan=true;
+      this.saveFarm();
+      this.streamChunks();
+      camera.startFollow(this.player,true,.08,.08);camera.centerOn(this.player.x,this.player.y);
+      this.tileCursor.setVisible(true);
+      if(d.open)d.close();
+      this.refreshFarmUI();this.notice('New plans · Restore the carpentry shop · J');
+    };
+    const message=titleElement('p','',pages[0]);
+    message.setAttribute('aria-live','polite');
+    const next=titleElement('button','title-action primary','Next');
+    const skip=titleElement('button','title-action','Skip scene');
+    next.onclick=()=>{
+      if(++page===pages.length)return finish();
+      message.textContent=pages[page];
+      if(page===1)farmer.play('idle-base-up');
+      if(page===pages.length-1)next.textContent='Return to farm';
+    };
+    skip.onclick=finish;
+    d.oncancel=e=>{e.preventDefault();finish();};
+    d.onkeydown=e=>{if(e.repeat&&(e.key===' '||e.key==='Enter'))e.preventDefault();};
+    d.classList.add('conversation','farm-welcome');
+    d.setAttribute('aria-label','Mara at the old carpentry shop');
+    d.replaceChildren(titleElement('strong','','Mara · The old carpentry shop'),message,next,skip);
+    d.showModal();next.focus();
   }
   dailyGreeting(name){
     const lines={
@@ -722,9 +802,10 @@ class WorldScene extends Phaser.Scene {
       s.talk[name]=this.day;s.friends[name]=(s.friends[name]||0)+1;this.gain('Friendship');
       if(this.perk('Friendship')==='Listener')this.energy=Math.min(100,this.energy+5);
     }
-    if(name==='Elias'&&this.canDiscussCottage()){
-      s.cottagePlan=true;
-      greeting='My sister Jun wants to come home. Could you help me repair the old cottage? I’ve put the timber, stone and finish choices in your journal.';
+    if(name==='Mara'&&this.startSoilTrial()){
+      greeting='The neighbors think the flood ruined your soil. Will you prove them wrong? Grow and harvest 20 carrots. Here are 20 seeds, already selected. Keep the harvest! I’ll come by when you’re done.';
+    }else if(name==='Mara'&&this.firstChapter()==='growing'){
+      greeting=this.dailyGreeting(name)+' How’s the field? You’ve harvested '+s.soilTrial.count+' of 20 carrots. Water daily and harvest when ripe.';
     }else if(name==='Jun'&&!s.met){
       s.met=true;
       greeting='Thank you for bringing me home! I found the ferry bell. Bring a torch and a crystal to Elias at the hall. I’ve written it down for you.';
@@ -1149,7 +1230,8 @@ class WorldScene extends Phaser.Scene {
   initJournal(){
     const host=document.getElementById('game'),button=document.createElement('button'),d=document.createElement('dialog');
     this.book=d;
-    button.textContent='Journal · J';
+    this.journalButton=button;
+    button.textContent=this.firstChapter()==='invited'?'! Mara · Journal · J':'Journal · J';
     button.style.cssText='position:absolute;left:12px;top:48%;z-index:12;background:#354a38;color:#fff1c9;border:2px solid #d3ab70;padding:8px;cursor:pointer';
     d.style.cssText='width:min(490px,82vw);max-height:74vh;background:#fff0cd;color:#402c22;border:5px solid #815635;border-radius:10px;font:15px/1.5 system-ui;padding:18px';
     host.append(button,d);
@@ -1403,8 +1485,8 @@ class WorldScene extends Phaser.Scene {
     if(note)line(note,'h3');
     if(page==='Story'){
       const planned=s.style||s.cottagePlan;
-      line(planned?'The lantern road':'Settling in','h2');
-      line(!planned?this.settlingTip():!s.style?'Elias wants to bring Jun home. Gather 10 wood and 6 stone and choose a finish for her workshop.':
+      line(planned?'The lantern road':this.firstChapter()==='invited'?'Chapter 1 · A note from Mara':s.soilTrial?'Chapter 1 · Proof in the soil':'Chapter 1 · Settling in','h2');
+      line(!planned?this.settlingTip():!s.style?'Restore the old carpentry shack so Jun can return and help build a new store. Gather 10 wood and 6 stone and choose a finish.':
         !s.met?'Find Jun at the restored cottage in southwest town (132, 96), south of the old store. Speak to her before 18:00.':
         !s.beacon?'Jun found the old ferry bell. Craft a torch, reach mine floor 3 and bring 1 crystal and 1 torch to Elias in the Community Hall, the mayor’s office (155, 78).':
         !s.shed?'The ferry lantern shines again. Build a shed from Craft while standing on clear farmland.':
@@ -1589,7 +1671,7 @@ class WorldScene extends Phaser.Scene {
     const say=msg=>{this.saveFarm();this.refreshFarmUI();this.journal('Talk',msg,person);};
     line(name+'  ♥ '+(s.friends[name]||0),'strong');
     line(note||this.dailyGreeting(name)).setAttribute('aria-live','polite');
-    if(q&&!s.requests[name]){
+    if(q&&!s.requests[name]&&(name!=='Mara'||s.activeRequests.Mara||this.firstChapter()==='restoration')){
       if(!s.activeRequests[name])btn('How can I help?',()=>{
         s.activeRequests[name]=true;
         say(q.text+'  •  Added to Journal — '+q.title+' ('+q.reward+' G).');
@@ -1619,8 +1701,10 @@ class WorldScene extends Phaser.Scene {
   }
   settlingTip(){
     const plots=[...this.plots.values()];
-    if(this.day>=4&&Object.keys(this.story.talk).length>=2)return 'Visit Elias at Community Hall between 6 AM and 6 PM. He has news about the old cottage.';
-    if(this.day>=3)return 'Follow the path east into town. Meet two neighbors, then visit Elias from day four. Click someone nearby or press Space.';
+    const stage=this.firstChapter();
+    if(stage==='invited')return 'Mara wants to talk. Follow the road east from your farm, then southeast into the village. Visit the Old General Store (141, 78) between 6 AM and 6 PM. Press F at the door and Space near Mara.';
+    if(stage==='growing'||stage==='ruins')return 'Carrots harvested: '+this.story.soilTrial.count+'/20. Till grass, select carrots in Market, plant and water for three days. Each ripe plant counts once. You can sell the harvest.';
+    if(this.day>=3)return 'Explore at your own pace. Follow the east road into town, or tend your farm. Mara will send word after five days.';
     if(this.level('Farming')>1||this.story.xp.Farming)return 'Drag your harvest into the shipping box near home. You’ll get paid after sleeping.';
     if(!plots.length)return 'Try the hoe on a clear patch of grass near home. One tile is enough.';
     if(!plots.some(p=>p.crop))return 'Select your seeds and plant one in the soil you tilled.';
@@ -1728,6 +1812,7 @@ class WorldScene extends Phaser.Scene {
   seedKey(){return this.story.seed==='radish'?'seeds':this.story.seed+'Seed';}
   harvest(p){
     this.playEffect('harvest');const kind=p.kind||'radish';
+    if(kind==='carrot'&&p.crop&&p.age>=3&&this.firstChapter()==='growing')this.story.soilTrial.count++;
     this.bag[kind]+=1+Math.min(2,Math.floor(this.level('Farming')/3))+(this.perk('Farming')==='Harvest Moon'?1:0);
     if(kind==='radish')this.bag.seeds++;
     if(this.perk('Farming')==='Seedkeeper')this.bag[kind==='radish'?'seeds':kind+'Seed']++;
@@ -1858,6 +1943,7 @@ class WorldScene extends Phaser.Scene {
       b.setAttribute('aria-label',id==null?'Empty':this.itemNames[id]);b.count.textContent=id==null?'':counts[id]??'';
       b.style.borderColor=index===this.selected?'#fff4cd':'#81745e';b.style.background=index===this.selected?'#c9b88c':'#a6987f';
     });
+    if(this.journalButton)this.journalButton.textContent=this.firstChapter()==='invited'?'! Mara · Journal · J':'Journal · J';
     this.moneyLabel.textContent='G '+this.money;
     this.energyText.textContent=this.energy+' / 100';this.energyFill.style.height=Math.max(0,this.energy)+'%';this.energyFill.style.background=this.energy<20?'#d46b4c':this.energy<45?'#d4b65c':'#82b85b';
     this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · Sleep at home';
@@ -1924,7 +2010,7 @@ class WorldScene extends Phaser.Scene {
     if(p?.crop&&p.age>=3&&!r){
       this.sitting=false;this.swingUntil=this.time.now+420;this.swingTool=5;this.picking=true;
       const dx=hitX-this.player.x,dy=hitY-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
-      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;const kind=this.harvest(p);this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice('Harvested '+kind);this.floatReward(hitX,hitY,'+'+kind);});
+      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;const kind=this.harvest(p);this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice(kind==='carrot'&&this.story.soilTrial&&!this.story.cottagePlan?'Carrots · '+this.story.soilTrial.count+'/20':'Harvested '+kind);this.floatReward(hitX,hitY,'+'+kind);});
       return;
     }
     this.picking=false;if(tool>=5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
@@ -1979,7 +2065,7 @@ class WorldScene extends Phaser.Scene {
     const total=items.reduce((sum,item)=>sum+item.qty*item.price,0);
     this.playEffect(total?'coin':'sleep');this.money+=total;for(const key of Object.keys(this.shipped))this.shipped[key]=0;this.pendingReport={day:this.day,items,total};
     this.dayMinute=rest?360:0;if(rest)this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&(p.wet||this.weather(this.day-1)==='Rain'))p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
-    this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Water your crops!');this.showEarningsReport();
+    this.saveFarm();this.refreshFarmUI();this.notice(this.day===6&&this.firstChapter()==='invited'?'Mara wants to talk · Open Journal (J)':'A new day begins. Water your crops!');this.showEarningsReport();
   }
 
   makeCharacterAssets(){
@@ -2110,7 +2196,12 @@ class WorldScene extends Phaser.Scene {
       this.player.body.setVelocity(0,0);
       for(const p of this.residents||[])p.sprite.play('idle-base-down',true);
       return;
-    }this.atmosphere();
+    }
+    this.atmosphere();
+    if(this.story.soilTrial?.count===20&&!this.story.cottagePlan&&!this.insideHome&&!this.pendingReport&&
+      this.inventoryPanel.style.display!=='block'&&this.shippingPanel?.style.display!=='block'&&this.firstChapter()==='ruins'){
+      this.showRuins();return;
+    }
     this.updateDayCycle(this.game.loop.delta);
     if(this.insideHome&&this.residents?.length)this.moveResidents(Math.min(this.game.loop.delta,80));
     const body = this.player.body;
