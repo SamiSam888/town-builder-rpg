@@ -1468,14 +1468,16 @@ class WorldScene extends Phaser.Scene {
       9:{key:'carrot',name:'Carrot',price:21},10:{key:'turnip',name:'Turnip',price:26},
       11:{key:'carrotSeed',name:'Carrot seeds',price:6},12:{key:'turnipSeed',name:'Turnip seeds',price:8}};
     this.shipped=Object.fromEntries(Object.values(this.sellItems).map(item=>[item.key,Math.max(0,Number(save.shipped?.[item.key])||0)]));this.pendingReport=save.pendingReport||null;this.bag={iron:0,silver:0,cobalt:0,adamantite:0,fish:0,copper:0,crystal:0,torch:0,carrot:0,turnip:0,carrotSeed:0,turnipSeed:0,seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
-    for(const id of [9,10]){
-      if(this.inventoryLayout.includes(id))continue;
-      const slot=this.inventoryLayout.indexOf(null,9);
-      if(slot>=0)this.inventoryLayout[slot]=id;
-    }
+    this.syncInventoryLayout();
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
-  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({character:this.character,settings:this.settings,damage:[...this.damage],story:this.story,removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
+  syncInventoryLayout(){
+    const counts={4:this.bag[this.seedKey()],6:this.bag.wood,7:this.bag.stone,8:this.bag.radish,9:this.bag.carrot,10:this.bag.turnip};
+    const seen=new Set();
+    this.inventoryLayout=this.inventoryLayout.map(id=>{if(id==null||seen.has(id)||!(id>=0&&id<=3||counts[id]>0))return null;seen.add(id);return id;});
+    for(const id of [0,1,2,3,4,6,7,8,9,10])if(!seen.has(id)&&(id<4||counts[id]>0)){const slot=this.inventoryLayout.indexOf(null);if(slot>=0)this.inventoryLayout[slot]=id;}
+  }
+  saveFarm(){this.syncInventoryLayout();try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({character:this.character,settings:this.settings,damage:[...this.damage],story:this.story,removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px Silkscreen, monospace;text-align:center;';
@@ -1551,6 +1553,7 @@ class WorldScene extends Phaser.Scene {
     this.events.once('shutdown',()=>{panel.remove();inv.remove();tooltip.remove();this.dayShade.remove();this.clockLabel.remove();this.energyLabel.remove();this.moneyLabel.remove();this.shippingPanel?.remove();this.reportPanel?.remove();});this.refreshFarmUI();
   }
   refreshFarmUI(){
+    this.syncInventoryLayout();
     this.itemNames[4]=this.story.seed+' seeds';
     const counts=[null,null,null,null,this.bag[this.seedKey()],null,this.bag.wood,this.bag.stone,this.bag.radish,this.bag.carrot,this.bag.turnip];
     for(const group of [this.slots,this.inventoryHot,this.bagSlots])group.forEach(b=>{
@@ -1561,7 +1564,7 @@ class WorldScene extends Phaser.Scene {
     });
     this.moneyLabel.textContent='G '+this.money;
     this.energyText.textContent=this.energy+' / 100';this.energyFill.style.height=Math.max(0,this.energy)+'%';this.energyFill.style.background=this.energy<20?'#d46b4c':this.energy<45?'#d4b65c':'#82b85b';
-    this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · N: Next day';
+    this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · Sleep at home';
     const chapter=document.querySelector('.chapter');
     if(chapter)chapter.innerHTML=this.character.name.toUpperCase()+' <span>·</span> DAY '+this.day;
   }
