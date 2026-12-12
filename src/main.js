@@ -531,44 +531,7 @@ class WorldScene extends Phaser.Scene {
       door.on('pointerdown',()=>{this.leaveHome();this.enterHome('STUDIO');});
     }
     if(room==='MINE LIFT'){
-      const region=this.mineRegion();
-      this.tunnels=[];
-      rect(0,5,438,254,region.floor,10001);
-      for(const side of [-1,1])for(let i=0;i<9;i++){
-        const x=side*(195+(i*17+this.story.depth)%14),y=i*23-83;
-        rect(x,y,16,19,region.wall,10002);
-        rect(x,y-7,12,3,region.light,10003);
-      }
-      label(0,-91,region.name+' · Floor '+(this.story.depth+1));
-      label(0,112,'Approach + Space or click · F to leave');
-      const routes=this.routes();
-      for(let i=0;i<routes.length;i++){
-        const [name,cost,loot]=routes[i],x=(i-(routes.length-1)/2)*134;
-        rect(x,-27,108,88,0x69524a,10002);rect(x,-22,86,78,0x181628,10003);
-        for(let j=0;j<7;j++)rect(x-39+13*j,-59+Math.abs(j-3)*4,11,15,[0x87bacc,0xe69051,0xba87fa][i],10004);
-        if(name==='Guarded'){
-          const tint=[0x947bc4,0x76ab62,0xd0c4dd,0xe18050,0x72d5ce][this.guardian().tier];
-          rect(x,34,26,16,tint,10004);rect(x,26,16,6,tint,10004);
-          for(const sign of [-1,1]){
-            rect(x+sign*6,32,4,4,0x281934,10005);
-            rect(x+sign*16,28,7,10,tint,10004);
-          }
-        }
-        label(x,-20,name+' · '+cost+' E');
-        label(x,6,Object.entries(loot).map(([k,n])=>n+' '+k).join(' '));
-        const arch=rect(x,-20,105,95,0xffffff,10005).setAlpha(.001).setInteractive({useHandCursor:true});
-        const choose=()=>{
-          if(this.inventoryPanel.style.display==='block'||!arch.scene)return;
-          if(this.currentRoom!=='MINE LIFT'||!this.insideHome)return;
-          if(Math.hypot(this.player.x+1000-x,this.player.y+1020)>105)return this.notice('Walk closer to the tunnel.');
-          if(this.book.open||this.pendingReport)return;if(this.energy<cost)return this.notice('Rest at home first.');
-          if(this.enterVein(cost,loot))return;
-          this.dig(cost,loot);this.leaveHome();this.enterHome('MINE LIFT');
-        };
-        arch.on('pointerdown',choose);
-        this.tunnels.push({x,choose});
-      }
-      for(let i=0;i<24;i++)rect(-193+(i*97)%390,40+(i*41)%68,8,4,0x514956,10002);
+      this.buildMineFloor(rect,block,label);
     }else if(room==='STUDIO'){
       label(0,-73,'Studio · Rest once per day');
       const seat=rect(0,-10,84,46,0x54847b,10002).setInteractive({useHandCursor:true});
@@ -772,7 +735,7 @@ class WorldScene extends Phaser.Scene {
     // Create collision group before adding trees, buildings, and other obstacles.
     this.solidGroup = this.physics.add.staticGroup();
     this.chunks = new Map();
-    this.roads = [[[52,35],[61,35],[70,40],[82,40],[91,46],[102,40],[112,29],[122,29]],[[91,46],[91,59],[99,72],[111,83],[125,89],[146,89]],[[99,72],[82,77],[60,79],[40,76],[23,79]],[[146,89],[146,63],[128,42]],[[82,40],[81,24],[70,15],[48,13],[20,13]]];
+    this.roads = [[[52,35],[61,35],[70,40],[82,40],[91,46],[102,40],[112,29],[122,29]],[[91,46],[91,59],[99,72],[111,83],[125,89],[146,89]],[[99,72],[82,77],[60,79],[40,76],[23,79]],[[146,89],[146,63],[128,42]],[[82,40],[81,24],[81,15],[70,15],[48,13],[20,13]]];
     this.buildLots=[{x:128,y:79,w:8,h:7},{x:166,y:73,w:9,h:8},{x:172,y:94,w:9,h:8},{x:143,y:101,w:9,h:7},{x:119,y:91,w:8,h:8},{x:151,y:66,w:9,h:7}];
     // Precompute terrain once; rendering, collision and minimap share the same data.
     this.terrainGrid=Array.from({length:112},(_,y)=>Array.from({length:192},(_,x)=>this.classifyTerrain(x,y)));this.buildTerrainArt();
@@ -783,6 +746,7 @@ class WorldScene extends Phaser.Scene {
     this.addBuilding(132*TILE,96*TILE,160,120,0x9a7959,0x694a3d,'VACANT COTTAGE');
     this.addBuilding(165*TILE,86*TILE,160,120,0x8d795c,0x514b43,'OLD INN');
     this.addBuilding(116*TILE,34*TILE,128,96,0x796449,0x493c33,'FISHING SHACK');
+    this.addMineEntrance();
   }
 
   shore(x) { return 5+(x-102)*0.56+3*Math.sin(x/11); }
@@ -813,6 +777,7 @@ class WorldScene extends Phaser.Scene {
       return distance<1.8?'road':'farm';
     }
     if(this.buildLots?.some(l=>x>=l.x&&x<l.x+l.w&&y>=l.y&&y<l.y+l.h))return 'lot';
+    if(Math.hypot(x-81,y-15)<3) return 'road';
     if(distance<1.8) return 'road';
     if(x<73&&y<north-2){
       // Two separated, one-tile escarpments with walkable grassy terraces.
@@ -1247,6 +1212,111 @@ class WorldScene extends Phaser.Scene {
     const name=['Cave bat','Moss slime','Quartz crab','Ember imp','Deep wisp'][tier];
     return {name,hp:3+tier*2,tier};
   }
+  addMineEntrance(){
+    const x=81*TILE+16,y=15*TILE+16;
+    const g=this.add.graphics().setPosition(x,y).setDepth(y+8);
+    g.fillStyle(0x353b38).fillRoundedRect(-62,-83,124,91,22);
+    g.fillStyle(0x686d65).fillRoundedRect(-53,-76,106,78,18);
+    g.fillStyle(0x949184).fillRect(-44,-69,88,9);
+    g.fillStyle(0x171d20).fillRoundedRect(-29,-54,58,62,12);
+    g.fillStyle(0x795539).fillRect(-35,-54,7,62).fillRect(28,-54,7,62).fillRect(-35,-54,70,8);
+    for(const side of [-1,1]){
+      g.fillStyle(0x4a3730).fillRect(side*43-3,-38,6,19);
+      g.fillStyle(0xffbd61).fillRect(side*43-4,-40,8,8);
+      g.fillStyle(0xffe3a1).fillRect(side*43-2,-42,4,6);
+    }
+    for(let i=0;i<4;i++)g.fillStyle(0x877e69).fillRect(-26,10+i*7,52,3);
+    this.doorTargets.push({x,y,label:'MINE LIFT',building:true});
+    const z=this.add.zone(x,y-42,120,55);this.solidGroup.add(z);z.body.updateFromGameObject();
+    this.add.text(x,y-84,'MINE',{fontFamily:'Silkscreen, monospace',fontSize:'12px',color:'#f3d7a0',backgroundColor:'#352d24'}).setOrigin(.5).setDepth(y+9);
+  }
+  buildMineFloor(rect,block,label){
+    const region=this.mineRegion(),floor=this.story.depth+1;
+    const seed=(this.day*7919+floor*104729)>>>0;
+    let n=seed;const rand=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};
+    this.mineNodes=[];this.mineLadder=null;
+    this.story.mineRoom=this.story.mineRoom?.day===this.day&&this.story.mineRoom?.floor===floor?this.story.mineRoom:{day:this.day,floor,broken:[],ladder:null};
+    this.mineMined=this.story.mineRoom.broken.length;
+    rect(0,5,438,254,region.floor,10001);
+    for(let y=-104;y<130;y+=16)for(let x=-210;x<214;x+=20){
+      rect(x,y,19,15,rand()<.22?region.wall:region.floor,10001).setAlpha(.7);
+      if(rand()<.12)rect(x+3,y+4,5,2,region.light,10002).setAlpha(.3);
+    }
+    for(const side of [-1,1])for(let i=0;i<10;i++){
+      const x=side*(208+rand()*6),y=-90+i*23;
+      rect(x,y,25,24,region.wall,10002);
+      if(i%3===0){rect(x-side*9,y-5,5,8,0xffb955,10003);rect(x-side*9,y-5,19,19,0xffd080,10002).setAlpha(.12);}
+    }
+    label(0,-96,region.name+' · Floor '+floor);
+    this.mineStatus=label(0,112,'Pickaxe rocks to reveal stairs');
+    const seam=this.seam();
+    const cells=[];
+    for(let y=-64;y<=64;y+=43)for(let x=-156;x<=156;x+=52)if(Math.abs(x)>30||y<30)cells.push({x,y});
+    for(let i=cells.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]];}
+    const types=[seam.key,seam.key,'stone','stone','stone','stone','stone','stone','stone','stone'];
+    if(seam.tier>0)types.push(...this.metals().slice(0,seam.tier));
+    if(floor%3===0||this.mineCondition().geode)types.push('crystal');
+    if(this.mineCondition().rootway)types.push('wood');
+    const find=this.mineDiscovery();
+    if(find)types.push('cache');
+    const colors={stone:0x9b9d98,copper:0xd38b58,iron:0xbfc4ca,silver:0xe1e6fa,cobalt:0x639bdf,adamantite:0x8bd2a3,crystal:0xc99df8,wood:0xb38a53,cache:0xe8b66b};
+    if(!this.story.mineRoom.types)this.story.mineRoom.types=types;
+    this.story.mineRoom.types.forEach((kind,i)=>{
+      if(this.story.mineRoom.broken.includes(i))return;
+      const {x,y}=cells[i],wx=x-1000,wy=y-1000;
+      const g=this.add.graphics().setPosition(wx,wy).setDepth(10002);
+      this.homeObjects.push(g);
+      g.fillStyle(0x14191d,.55).fillEllipse(0,10,32,12);
+      g.fillStyle(0x383c42).fillRoundedRect(-15,-12,30,25,6);
+      g.fillStyle(0x676b70).fillRoundedRect(-13,-15,26,23,5);
+      g.fillStyle(0x92918d).fillRect(-9,-13,13,3);
+      for(let k=0;k<3;k++)g.fillStyle(colors[kind]).fillRect(-9+k*7,-5+(k%2)*7,5,5);
+      const zone=this.add.zone(wx,wy,26,21);
+      this.physics.add.existing(zone,true);this.homeObjects.push(zone);
+      const collider=this.physics.add.collider(this.player,zone);this.homeBlocks.push(collider);
+      this.mineNodes.push({id:i,x:wx,y:wy,kind,g,zone,collider,hp:kind==='stone'?2:3,dead:false});
+    });
+    this.mineFloorLabel=label(0,88,'Exit below · F');
+    if(this.story.mineRoom.ladder)this.revealMineLadder(...this.story.mineRoom.ladder);
+  }
+  revealMineLadder(x,y){
+    const g=this.add.graphics().setPosition(x,y).setDepth(10002);
+    g.fillStyle(0x16191d).fillRoundedRect(-16,-15,32,30,5);
+    g.fillStyle(0xbb9562).fillRect(-10,-13,4,26).fillRect(6,-13,4,26);
+    for(let i=-10;i<=10;i+=7)g.fillRect(-10,i,20,3);
+    this.homeObjects.push(g);this.mineLadder={x,y};this.story.mineRoom.ladder=[x,y];
+    this.mineStatus.setText('Stairs revealed! Approach + use');
+    this.notice('A ladder to the next floor!');
+  }
+  mineAction(w){
+    if(this.time.now<(this.toolReady||0)||this.pendingReport||this.book.open)return;
+    const near=(o,r)=>Math.hypot(w.x-o.x,w.y-o.y)<r&&Math.hypot(this.player.x-o.x,this.player.y+10-o.y)<72;
+    if(this.mineLadder&&near(this.mineLadder,32)){
+      this.story.depth++;this.saveFarm();this.refreshFarmUI();
+      this.leaveHome();this.enterHome('MINE LIFT');return;
+    }
+    const node=this.mineNodes?.find(o=>!o.dead&&near(o,34));
+    if(!node)return;
+    if(this.inventoryLayout[this.selected]!==1)return this.notice('Equip your pickaxe.');
+    const cost=Math.max(1,3-Math.floor(this.story.rank/2)-(this.perk('Mining')==='Delver'?1:0));
+    if(this.energy<cost)return this.notice('Too tired. F returns to the surface.');
+    this.toolReady=this.time.now+350;this.swingUntil=this.time.now+350;this.swingTool=1;this.picking=false;
+    const dx=node.x-this.player.x,dy=node.y-this.player.y;
+    this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+    this.energy-=cost;this.toolEffect(node.x,node.y,1);
+    node.hp-=1+Math.floor(this.story.rank/2);
+    if(node.hp>0){node.g.setAlpha(.65);this.saveFarm();this.refreshFarmUI();return;}
+    node.dead=true;this.story.mineRoom.broken.push(node.id);node.g.setVisible(false);node.zone.body.enable=false;
+    const find=node.kind==='cache'?this.mineDiscovery():null;
+    const loot=find?find.loot:{[node.kind]:node.kind==='stone'?2:1};
+    if(find)this.story.mineFinds[find.floor]=this.day;
+    if(this.perk('Mining')==='Prospector')loot.stone=(loot.stone||0)+1;
+    for(const [key,amount] of Object.entries(loot))this.bag[key]=(this.bag[key]||0)+amount;
+    this.gain(find?.skill||'Mining');this.mineMined++;
+    this.floatReward(node.x,node.y,Object.entries(loot).map(([k,v])=>'+'+v+' '+k).join(' '));
+    if(!this.mineLadder&&this.mineMined>=3)this.revealMineLadder(node.x,node.y);
+    this.saveFarm();this.refreshFarmUI();
+  }
   mineRegion(){
     return [
       {name:'Fern Hollow',floor:0x203d36,wall:0x38614b,light:0x9aca76},
@@ -1442,7 +1512,7 @@ class WorldScene extends Phaser.Scene {
       line('Tools · '+(this.metals()[s.rank-1]||'Starter')+' · '+['1×1','1×3','3×2','3×3','5×3','5×5'][s.rank]+' hoe and watering area','h3');
       if(next)recipe('Forge '+next+' tool set',{[next]:[4,5,6,7,8][s.rank],wood:4,stone:5},()=>{
         s.rank++;
-        if(room==='MINE LIFT'){this.leaveHome();this.enterHome(room);}
+        // New tool strength applies on the current floor immediately.
       });
       line('Upgrades improve all four tools together. Aim at the first tile facing down the row.');
       recipe('Make 3 torches',{wood:2,stone:1},()=>b.torch+=3);
@@ -1486,45 +1556,12 @@ class WorldScene extends Phaser.Scene {
       }
     }
     if(page==='Mines'){
-      const floor=s.depth+1,cost=Math.max(2,6-this.level('Mining')-(this.perk('Mining')==='Delver'?1:0));
-      const region=this.mineRegion().name,condition=this.mineCondition();
-      line(region+' · Floor '+floor,'h2');
-      line({'Fern Hollow':'Creek costs 1 less energy.','Copper Run':'Rubble gives 2 extra stone.','Glass Grotto':'Geodes give 1 extra crystal.'}[region]);
-      line(condition.name+' · '+condition.note,'h3');
-      const seam=this.seam();
-      line(seam.key+' • '+(seam.wait?'next vein in '+seam.wait+' floors':this.guardian()?'guarded by '+this.guardian().name:'available here'));
-      line('Copper 1 · Iron 12 · Silver 28 · Cobalt 50 · Adamantite 80. Forge each tool set in Craft to unlock the next metal. Creek bypasses enemies.');
-      if(seam.tier>0){
-        line('Old shafts · revisit a cleared layer without advancing. Each trip costs 16 energy.');
-        for(const key of this.metals().slice(0,seam.tier))btn('Recover 1 '+key,()=>{
-          if(this.energy<16)return;
-          this.playEffect('pick');this.energy-=16;b[key]++;finish('Recovered 1 '+key);
-        },this.energy<16);
-      }
-      line('The mine lift saves every floor. Pick a tunnel to break through. Keep every find, even when you leave. Crystal seams open every third floor.');
-      const discovery=this.mineDiscovery();
-      if(discovery){
-        const reward=Object.entries(discovery.loot).map(([key,n])=>n+' '+key).join(', ');
-        if(s.mineFinds[discovery.floor])line('✓ Floor discovery searched · '+discovery.title,'div');
-        else btn('Search '+discovery.title+' · '+discovery.cost+' energy · '+reward,()=>{
-          const found=this.claimMineDiscovery();
-          if(found)finish('Discovery found • '+reward,'Mines');
-        },this.energy<discovery.cost);
-      }
-      if(!this.insideHome)btn('Ride lift • explore on foot',()=>{d.close();this.enterHome('MINE LIFT');});
-      if(room==='MINE LIFT'){line('Close the journal and approach a tunnel. Click it to descend. F returns you to the surface.');return;}
-      const map=line('','div');map.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));background:linear-gradient(#171924,#463545);padding:6px;border-radius:12px;border-radius:12px';
-      const route=(name,energy,loot)=>{
-        const str=Object.entries(loot).map(([k,n])=>n+' '+k).join(', ');
-        const door=btn(name+' · '+energy+' energy · '+str,()=>{
-          if(this.enterVein(energy,loot))return;
-          this.dig(energy,loot);finish('Lift saved • '+str);
-        },this.energy<energy);
-        markMineControl(door,name==='Creek'?'drop':name==='Guarded'?'shield':'zap');
-        door.style.cssText+=';border-radius:10px;min-width:0;font-size:13px;padding:8px;overflow-wrap:anywhere';map.append(door);
-      };
-      for(const option of this.routes())route(...option);
-      if(this.energy<this.routes()[0][1])line('Sleep at home to restore energy.');
+      line('The mountain mine','h2');
+      line('Deepest cleared floor: '+s.depth);
+      line('Follow the north road to the stone entrance near (81, 15). Enter on foot using F or click the doorway.');
+      line('Equip your pickaxe, break rocks and ore nodes, then use the revealed ladder. Every third floor contains crystals. Your lift remembers your progress.');
+      line('Copper 1 · Iron 12 · Silver 28 · Cobalt 50 · Adamantite 80. Forge tool sets in Craft to unlock stronger metals.');
+      if(room==='MINE LIFT')line('Close the journal to resume mining. F returns to the surface.');
     }
     if(page==='Fish'){
       line('Bank fishing','h2');
@@ -1839,8 +1876,7 @@ class WorldScene extends Phaser.Scene {
       }
       if(this.insideHome&&this.currentRoom==='MINE LIFT'){
         if(event.repeat||this.book.open||this.pendingReport)return;
-        const distance=t=>Math.abs(this.player.x+1000-t.x);
-        this.tunnels.reduce((a,b)=>distance(a)<=distance(b)?a:b).choose();
+        this.useToolAtFacing();
         return;
       }
       if(inv.style.display==='none'&&this.homePanel?.style.display!=='flex')this.useToolAtFacing();});
@@ -1860,7 +1896,7 @@ class WorldScene extends Phaser.Scene {
     });
     this.moneyLabel.textContent='G '+this.money;
     this.energyText.textContent=this.energy+' / 100';this.energyFill.style.height=Math.max(0,this.energy)+'%';this.energyFill.style.background=this.energy<20?'#d46b4c':this.energy<45?'#d4b65c':'#82b85b';
-    this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · Sleep at home';
+    this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+(this.insideHome&&this.currentRoom==='MINE LIFT'?' · Floor '+(this.story.depth+1)+' · F: Exit':' · E: Inventory · Sleep at home');
     if(this.story.firstPlant&&!this.insideHome){
       const plots=[...this.plots.values()];
       if(plots.some(p=>p.crop&&p.wet)||this.story.xp.Farming){
@@ -1914,8 +1950,10 @@ class WorldScene extends Phaser.Scene {
     this.useTool(null,{x:this.player.x+dx,y:this.player.y+dy});
   }
   useTool(pointer,worldOverride){
-    if(this.pendingReport||this.insideHome||this.shippingPanel?.style.display==='block')return;
+    if(this.pendingReport||this.book.open||this.shippingPanel?.style.display==='block'||this.inventoryPanel?.style.display==='block')return;
     const w=worldOverride||this.cameras.main.getWorldPoint(pointer.x,pointer.y);
+    if(this.insideHome){if(this.currentRoom==='MINE LIFT')this.mineAction(w);return;}
+    if(worldOverride){const target=this.interactionAt(w);if(target?.label==='MINE LIFT'){this.enterHome(target.label);return;}}
     if(!worldOverride){const target=this.interactionAt(w);if(target){if(target.shipping)this.openShipping();else if(target.building)this.enterHome(target.label);return;}}
     const {x,y,key,r,hitX,hitY}=this.targetAt(w);
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)>80)return this.notice('Move closer.');
