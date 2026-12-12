@@ -18,7 +18,7 @@ const normalized=normalizeProfile({
   character:{name:'  River Stone has a very long name  ',palette:'missing',accessory:'flower'},
   settings:{masterVolume:9,reducedMotion:true,weatherEffects:false,highContrast:true}
 });
-assert.equal(normalized.character.name,'River Stone has ');
+assert.equal(normalized.character.name,'River Stone has');
 assert.equal(normalized.character.palette,'natural');
 assert.equal(normalized.character.accessory,'flower');
 assert.equal(normalized.settings.masterVolume,1);
@@ -41,6 +41,27 @@ assert.deepEqual(migrated.story.requests,{});
 assert.equal(migrated.level('Farming'),3);
 assert.equal(migrated.character.name,'Farmer');
 assert.equal(migrated.settings.weatherEffects,true);
+assert.deepEqual(migrated.story.mineFinds,{});
+
+const mineNames=new Set([0,1,2,3].map(depth=>migrated.mineCondition(depth).name));
+assert.equal(mineNames.size,4,'early mine floors rotate through four readable conditions');
+migrated.story.depth=0;
+assert.equal(migrated.routes().find(([name])=>name==='Creek')[2].stone,5,'flooded floors improve creek loot');
+migrated.story.depth=1;
+assert.ok(migrated.routes().some(([name])=>name==='Rootway'),'rootbound floors add a farming-connected route');
+migrated.story.depth=2;
+assert.equal(migrated.routes().find(([name])=>name==='Rubble')[2].stone,7,'unstable floors improve rubble loot');
+migrated.story.depth=3;
+assert.equal(migrated.routes().find(([name])=>name==='Geode')[2].crystal,1,'starlit floors expose a small geode');
+migrated.story.depth=4;
+migrated.energy=100;
+const seeds=migrated.bag.seeds,torches=migrated.bag.torch;
+const discovery=migrated.claimMineDiscovery();
+assert.equal(discovery.title,'Buried supply crate');
+assert.equal(migrated.bag.seeds,seeds+3);
+assert.equal(migrated.bag.torch,torches+1);
+assert.equal(migrated.claimMineDiscovery(),null,'floor discoveries cannot be claimed twice');
+migrated.story.depth=0;
 
 migrated.story.perks.Farming='Harvest Moon';
 const crop={kind:'carrot',crop:true,age:3};

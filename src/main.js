@@ -68,7 +68,7 @@ function normalizeProfile(value={}){
   const rawCharacter=value.character||{},rawSettings=value.settings||{};
   const palette=CHARACTER_PALETTES.find(option=>option.id===rawCharacter.palette)||CHARACTER_PALETTES[0];
   const accessory=CHARACTER_ACCESSORIES.some(option=>option.id===rawCharacter.accessory)?rawCharacter.accessory:'none';
-  const name=String(rawCharacter.name||'Farmer').trim().slice(0,16)||'Farmer';
+  const name=String(rawCharacter.name||'Farmer').trim().slice(0,16).trim()||'Farmer';
   return {
     character:{name,palette:palette.id,tint:palette.tint,accessory},
     settings:{
@@ -941,14 +941,43 @@ class WorldScene extends Phaser.Scene {
       {name:'Glass Grotto',floor:0x2c2b4a,wall:0x534678,light:0xb29df9}
     ][Math.floor(this.story.depth/4)%3];
   }
+  mineCondition(depth=this.story.depth){
+    const floor=depth+1;
+    return [
+      {name:'Flooded Gallery',note:'Creek routes uncover 2 extra stone.',creek:2},
+      {name:'Rootbound Passage',note:'A rootway offers wood and seeds from the farm above.',rootway:true},
+      {name:'Unstable Shelf',note:'Rubble costs 1 more energy but holds 2 extra stone.',rubble:2,rubbleCost:1},
+      {name:'Starlit Fault',note:'A small crystal geode is exposed on this floor.',geode:true}
+    ][(floor-1)%4];
+  }
+  mineDiscovery(depth=this.story.depth){
+    const floor=depth+1;
+    if(floor%5)return null;
+    const finds=[
+      {title:'Buried supply crate',cost:3,loot:{seeds:3,torch:1},skill:'Mining'},
+      {title:'Underground fishing pool',cost:4,loot:{fish:2},skill:'Fishing'},
+      {title:'Abandoned miner camp',cost:4,loot:{wood:4,stone:3},skill:'Mining'}
+    ];
+    return {floor,...finds[(floor/5-1)%finds.length]};
+  }
+  claimMineDiscovery(){
+    const find=this.mineDiscovery();
+    if(!find||this.story.mineFinds[find.floor]||this.energy<find.cost)return null;
+    this.energy-=find.cost;
+    for(const [key,n] of Object.entries(find.loot))this.bag[key]=(this.bag[key]||0)+n;
+    this.story.mineFinds[find.floor]=this.day;
+    this.gain(find.skill);this.saveFarm();this.refreshFarmUI();
+    return find;
+  }
   routes(){
     const cost=Math.max(2,7-this.level('Mining')-(this.perk('Mining')==='Delver'?1:0));
     const {key,tier,wait}=this.seam();
-    const region=this.mineRegion().name;
-    const list=[['Creek',region==='Fern Hollow'?cost-1:cost,{stone:3}]];
+    const region=this.mineRegion().name,condition=this.mineCondition();
+    const list=[['Creek',region==='Fern Hollow'?cost-1:cost,{stone:3+(condition.creek||0)}]];
+    if(condition.rootway)list.push(['Rootway',cost+1,{wood:3,seeds:1}]);
+    list.push(['Rubble',cost+2+(condition.rubbleCost||0),{stone:(region==='Copper Run'?7:5)+(condition.rubble||0)}]);
     if(!wait)list.push([this.guardian()?'Guarded':'Vein',cost+4+tier*2,{[key]:1}]);
-    else list.push(['Rubble',cost+2,{stone:region==='Copper Run'?7:5}]);
-    if((this.story.depth+1)%3===0)list.push(['Geode',cost+2,{crystal:region==='Glass Grotto'?3:2}]);
+    if((this.story.depth+1)%3===0||condition.geode)list.push(['Geode',cost+2,{crystal:(this.story.depth+1)%3===0?(region==='Glass Grotto'?3:2):1}]);
     return list;
   }
   enterVein(cost,loot){
@@ -1135,9 +1164,10 @@ class WorldScene extends Phaser.Scene {
     }
     if(page==='Mines'){
       const floor=s.depth+1,cost=Math.max(2,7-this.level('Mining')-(this.perk('Mining')==='Delver'?1:0));
-      const region=this.mineRegion().name;
+      const region=this.mineRegion().name,condition=this.mineCondition();
       line(region+' · Floor '+floor,'h2');
       line({'Fern Hollow':'Creek costs 1 less energy.','Copper Run':'Rubble gives 2 extra stone.','Glass Grotto':'Geodes give 1 extra crystal.'}[region]);
+      line(condition.name+' · '+condition.note,'h3');
       const seam=this.seam();
       line(seam.key+' • '+(seam.wait?'next vein in '+seam.wait+' floors':this.guardian()?'guarded by '+this.guardian().name:'available here'));
       line('Copper 1 · Iron 12 · Silver 28 · Cobalt 50 · Adamantite 80. Forge each tool set in Craft to unlock the next metal. Creek bypasses enemies.');
@@ -1149,6 +1179,15 @@ class WorldScene extends Phaser.Scene {
         },this.energy<16);
       }
       line('The mine lift saves every floor. Pick a tunnel to break through. Keep every find, even when you leave. Crystal seams open every third floor.');
+      const discovery=this.mineDiscovery();
+      if(discovery){
+        const reward=Object.entries(discovery.loot).map(([key,n])=>n+' '+key).join(', ');
+        if(s.mineFinds[discovery.floor])line('✓ Floor discovery searched · '+discovery.title,'div');
+        else btn('Search '+discovery.title+' · '+discovery.cost+' energy · '+reward,()=>{
+          const found=this.claimMineDiscovery();
+          if(found)finish('Discovery found • '+reward,'Mines');
+        },this.energy<discovery.cost);
+      }
       if(!this.insideHome)btn('Ride lift • explore on foot',()=>{d.close();this.enterHome('MINE LIFT');});
       if(room==='MINE LIFT'){line('Close the journal and approach a tunnel. Click it to descend. F returns you to the surface.');return;}
       const map=line('','div');map.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));background:linear-gradient(#171924,#463545);padding:6px;border-radius:12px;border-radius:12px';
@@ -1339,8 +1378,8 @@ class WorldScene extends Phaser.Scene {
     const launch=(typeof window!=='undefined'&&window.hearthwoodLaunch?.profile)||loadTitleProfile();
     const farmProfile=normalizeProfile({character:save.character||launch.character,settings:{...(save.settings||{}),...launch.settings}});
     this.character=farmProfile.character;this.settings=farmProfile.settings;applyPageSettings(this.settings);
-    this.story={rank:0,tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},perks:{},requests:{},...save.story};
-    this.story.perks=this.story.perks||{};this.story.requests=this.story.requests||{};this.story.friends=this.story.friends||{};this.story.xp=this.story.xp||{};
+    this.story={rank:0,tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},perks:{},requests:{},mineFinds:{},...save.story};
+    this.story.perks=this.story.perks||{};this.story.requests=this.story.requests||{};this.story.friends=this.story.friends||{};this.story.xp=this.story.xp||{};this.story.mineFinds=this.story.mineFinds||{};
     this.damage=new Map(save.damage||[]);this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
     this.money=Math.max(0,Number(save.money)||0);this.sellItems={4:{key:'seeds',name:'Radish seeds',price:3},6:{key:'wood',name:'Wood',price:2},7:{key:'stone',name:'Stone',price:3},8:{key:'radish',name:'Radish',price:15},
       9:{key:'carrot',name:'Carrot',price:21},10:{key:'turnip',name:'Turnip',price:26},
