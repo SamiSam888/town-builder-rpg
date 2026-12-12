@@ -265,6 +265,37 @@ class WorldScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
     this.cameras.main.setZoom(1.25);this.cameras.main.roundPixels=true;
 
+    // Optional read-only landscape tour for checking the real streamed scene.
+    if(window.hearthwoodLaunch?.mode==='landscape'){
+      this.landscape=true;
+      this.input.enabled=false;
+      this.player.setVisible(false);
+      this.physics.world.pause();
+      const camera=this.cameras.main;
+      camera.stopFollow();
+      const views=[['North terraces',53,15],['Lake shore',140,25],['Forest road',63,77],['East pass',76,23]];
+      const host=document.getElementById('game');
+      const bar=titleElement('div','');
+      bar.style.cssText='position:absolute;bottom:6px;left:0;width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:4px;z-index:12';
+      const frame=(name,x,y)=>{
+        this.streamChunks(x*TILE,y*TILE);
+        camera.centerOn(x*TILE,y*TILE);
+        document.querySelector('.brand-subtitle').textContent=name;
+      };
+      for(const view of views){
+        const btn=titleElement('button','title-action',view[0]);
+        btn.style.cssText='width:auto;padding:5px;font-size:10px;min-height:28px';
+        btn.onclick=()=>frame(...view);
+        bar.append(btn);
+      }
+      const exit=titleElement('button','title-action','Title');
+      exit.style.cssText='width:auto;padding:5px;font-size:10px;min-height:28px';
+      exit.onclick=()=>location.assign(location.pathname);
+      bar.append(exit);host.append(bar);
+      document.getElementById('boot-status')?.remove();
+      frame(...views[0]);
+      return;
+    }
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');
     this.input.keyboard.on('keydown-C',event=>{
       if(this.insideHome||event.repeat||this.shippingPanel?.style.display==='block'||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex')return;
@@ -785,8 +816,8 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  streamChunks() {
-    const cx=Math.floor(this.player.x/512),cy=Math.floor(this.player.y/512);
+  streamChunks(focusX=this.player.x,focusY=this.player.y) {
+    const cx=Math.floor(focusX/512),cy=Math.floor(focusY/512);
     const key=cx+','+cy;
     if(key===this.lastChunk) return;
     this.lastChunk=key;
@@ -1868,6 +1899,7 @@ class WorldScene extends Phaser.Scene {
     if(delta&&this.time.now>(this.nextClockSave||0)){this.nextClockSave=this.time.now+15000;this.saveFarm();}
   }
   update() {
+    if(this.landscape)return;
     if(this.book?.open){this.player.body.setVelocity(0,0);return;}this.atmosphere();
     this.updateDayCycle(this.game.loop.delta);
     const body = this.player.body;
@@ -1956,4 +1988,5 @@ try {
 }
 
 }
-showTitleScreen().then(bootGame).catch(error=>showStartupError('HEARTHWOOD COULD NOT START',error.stack||error));
+if(new URLSearchParams(location.search).has('landscape'))bootGame({mode:'landscape',profile:loadTitleProfile()});
+else showTitleScreen().then(bootGame).catch(error=>showStartupError('HEARTHWOOD COULD NOT START',error.stack||error));
