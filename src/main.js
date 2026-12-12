@@ -303,7 +303,8 @@ class WorldScene extends Phaser.Scene {
       if(this.sitting)this.player.body.setVelocity(0,0);
     });
     this.input.keyboard.on('keydown-Q',event=>{
-      if(this.insideHome||event.repeat||this.shippingPanel?.style.display==='block'||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'||this.time.now<(this.toolReady||0))return;
+      if(event.repeat||this.book?.open||this.shippingPanel?.style.display==='block'||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'||this.time.now<(this.toolReady||0))return;
+      if(this.insideHome){if(this.currentRoom==='MINE LIFT')this.mineStrike();return;}
       this.toolReady=this.time.now+420;
       this.sitting=false;this.picking=false;this.swingTool='sword';this.swingUntil=this.time.now+420;this.playEffect('strike');
     });
@@ -1234,7 +1235,7 @@ class WorldScene extends Phaser.Scene {
     const region=this.mineRegion(),floor=this.story.depth+1;
     const seed=(this.day*7919+floor*104729)>>>0;
     let n=seed;const rand=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};
-    this.mineNodes=[];this.mineLadder=null;
+    this.mineNodes=[];this.mineLadder=null;this.mineEnemies=[];this.mineInvulnerable=0;
     this.story.mineRoom=this.story.mineRoom?.day===this.day&&this.story.mineRoom?.floor===floor?this.story.mineRoom:{day:this.day,floor,broken:[],ladder:null};
     this.mineMined=this.story.mineRoom.broken.length;
     rect(0,5,438,254,region.floor,10001);
@@ -1258,7 +1259,7 @@ class WorldScene extends Phaser.Scene {
     if(floor%3===0||this.mineCondition().geode)types.push('crystal');
     if(this.mineCondition().rootway)types.push('wood');
     const find=this.mineDiscovery();
-    if(find)types.push('cache');
+    if(find&&!this.story.mineFinds[find.floor])types.push('cache');
     const colors={stone:0x9b9d98,copper:0xd38b58,iron:0xbfc4ca,silver:0xe1e6fa,cobalt:0x639bdf,adamantite:0x8bd2a3,crystal:0xc99df8,wood:0xb38a53,cache:0xe8b66b};
     if(!this.story.mineRoom.types)this.story.mineRoom.types=types;
     this.story.mineRoom.types.forEach((kind,i)=>{
@@ -1278,6 +1279,14 @@ class WorldScene extends Phaser.Scene {
     });
     this.mineFloorLabel=label(0,88,'Exit below · F');
     if(this.story.mineRoom.ladder)this.revealMineLadder(...this.story.mineRoom.ladder);
+    const state=this.story.mineRoom;
+    if(state.ambush==null)state.ambush=floor>1&&rand()<.24;
+    if(!state.defeated)state.defeated=[];
+    const count=state.ambush?4:floor===1?0:1+Math.min(2,Math.floor(floor/15));
+    for(let i=0;i<count;i++)if(!state.defeated.includes(i))this.spawnMineEnemy(i,region,state.ambush);
+    if(state.ambush&&this.mineEnemies.length){this.mineStatus.setText('AMBUSH! Defeat the swarm · Q / tap enemy');this.notice('Something is moving in the shadows!');this.cameras.main.shake(220,.004);}
+    else if(!this.mineLadder)this.mineStatus.setText('Break rocks · Q or tap enemies to fight');
+    this.saveFarm();
   }
   revealMineLadder(x,y){
     const g=this.add.graphics().setPosition(x,y).setDepth(10002);
@@ -1285,18 +1294,21 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0xbb9562).fillRect(-10,-13,4,26).fillRect(6,-13,4,26);
     for(let i=-10;i<=10;i+=7)g.fillRect(-10,i,20,3);
     this.homeObjects.push(g);this.mineLadder={x,y};this.story.mineRoom.ladder=[x,y];
-    this.mineStatus.setText('Stairs revealed! Approach + use');
+    this.mineStatus.setText(this.story.mineRoom.ambush&&this.mineEnemies?.some(e=>!e.dead)?'Defeat the ambush before descending':'Stairs revealed! Approach + use');
     this.notice('A ladder to the next floor!');
   }
   mineAction(w){
     if(this.time.now<(this.toolReady||0)||this.pendingReport||this.book.open)return;
     const near=(o,r)=>Math.hypot(w.x-o.x,w.y-o.y)<r&&Math.hypot(this.player.x-o.x,this.player.y+10-o.y)<72;
     if(this.mineLadder&&near(this.mineLadder,32)){
+      if(this.story.mineRoom.ambush&&this.mineEnemies.some(e=>!e.dead))return this.notice('Defeat the ambush first!');
       this.story.depth++;this.saveFarm();this.refreshFarmUI();
       this.leaveHome();this.enterHome('MINE LIFT');return;
     }
+    const enemy=this.mineEnemies?.find(o=>!o.dead&&near(o,35));
+    if(enemy){this.mineStrike(enemy);return;}
     const node=this.mineNodes?.find(o=>!o.dead&&near(o,34));
-    if(!node)return;
+    if(!node){const close=this.mineEnemies?.find(e=>!e.dead&&Math.hypot(e.x-this.player.x,e.y-this.player.y-12)<65);if(close)this.mineStrike(close);return;}
     if(this.inventoryLayout[this.selected]!==1)return this.notice('Equip your pickaxe.');
     const cost=Math.max(1,3-Math.floor(this.story.rank/2)-(this.perk('Mining')==='Delver'?1:0));
     if(this.energy<cost)return this.notice('Too tired. F returns to the surface.');
@@ -1313,16 +1325,101 @@ class WorldScene extends Phaser.Scene {
     if(this.perk('Mining')==='Prospector')loot.stone=(loot.stone||0)+1;
     for(const [key,amount] of Object.entries(loot))this.bag[key]=(this.bag[key]||0)+amount;
     this.gain(find?.skill||'Mining');this.mineMined++;
-    this.floatReward(node.x,node.y,Object.entries(loot).map(([k,v])=>'+'+v+' '+k).join(' '));
-    if(!this.mineLadder&&this.mineMined>=3)this.revealMineLadder(node.x,node.y);
+    this.lootBurst(node.x,node.y,loot);
+    if(!this.mineLadder&&(this.mineMined>=5||(this.mineMined>=2&&Math.random()<.35)))this.revealMineLadder(node.x,node.y);
     this.saveFarm();this.refreshFarmUI();
+  }
+  spawnMineEnemy(id,region,ambush){
+    const x=-1000+(id%2?1:-1)*(165-id*12),y=-1000-65+Math.floor(id/2)*80;
+    const g=this.add.graphics().setPosition(x,y).setDepth(10004);this.homeObjects.push(g);
+    const enemy={id,x,y,g,hp:region.hp,maxHp:region.hp,speed:region.speed,kind:region.enemy,color:region.light,dead:false,ready:this.time.now+(ambush?1000:1800),phase:'chase'};
+    this.mineEnemies.push(enemy);this.paintMineEnemy(enemy);
+  }
+  paintMineEnemy(e){
+    const g=e.g;g.clear();g.fillStyle(0x11151b,.5).fillEllipse(0,11,28,10);
+    if(e.phase==='windup')g.lineStyle(2,0xffb65d).strokeCircle(0,0,20);
+    if(e.kind==='Bat'){
+      g.fillStyle(e.color).fillTriangle(-19,-8,0,-3,-12,8).fillTriangle(19,-8,0,-3,12,8).fillEllipse(0,0,14,20);
+    }else if(e.kind==='Crystal crab'){
+      g.fillStyle(e.color).fillRoundedRect(-12,-12,24,22,5).fillRect(-19,-3,7,8).fillRect(12,-3,7,8);
+      g.fillStyle(0xe9e1fa).fillTriangle(-8,-9,0,-21,7,-9);
+    }else{
+      g.fillStyle(e.color).fillRoundedRect(-14,-11,28,23,9);g.fillStyle(0xffffff,.35).fillEllipse(-5,-6,9,5);
+    }
+    g.fillStyle(0x252336).fillRect(-6,-2,3,4).fillRect(4,-2,3,4);
+    g.fillStyle(0x30262b).fillRect(-12,-23,24,3);g.fillStyle(0xe79a79).fillRect(-12,-23,24*e.hp/e.maxHp,3);
+  }
+  mineStrike(target){
+    if(this.time.now<(this.toolReady||0)||this.pendingReport||this.book?.open||this.inventoryPanel?.style.display==='block')return;
+    this.toolReady=this.time.now+420;this.swingUntil=this.time.now+420;this.swingTool='sword';this.picking=false;this.sitting=false;
+    if(target){const dx=target.x-this.player.x,dy=target.y-this.player.y;this.facing=Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down';}
+    this.playEffect('strike');
+    for(const e of this.mineEnemies||[]){
+      if(e.dead)continue;
+      const dx=e.x-this.player.x,dy=e.y-this.player.y-12,d=Math.hypot(dx,dy);
+      if(d>78)continue;
+      e.hp-=1+Math.floor(this.story.rank/2);e.phase='chase';e.ready=this.time.now+650;
+      e.x=Phaser.Math.Clamp(e.x+dx/Math.max(d,1)*25,-1195,-805);e.y=Phaser.Math.Clamp(e.y+dy/Math.max(d,1)*25,-1090,-880);
+      if(e.hp<=0){
+        e.dead=true;e.g.setVisible(false);this.story.mineRoom.defeated.push(e.id);
+        const loot={stone:1};if(Math.random()<.3)loot[this.seam().key]=1;
+        for(const [k,v] of Object.entries(loot))this.bag[k]=(this.bag[k]||0)+v;
+        this.lootBurst(e.x,e.y,loot);this.gain('Mining');this.saveFarm();this.refreshFarmUI();
+      }else this.paintMineEnemy(e);
+    }
+    if(this.story.mineRoom.ambush&&!this.mineEnemies.some(e=>!e.dead)){
+      this.mineStatus.setText(this.mineLadder?'Ambush cleared · use stairs':'Ambush cleared · break rocks');this.notice('Ambush cleared!');
+      if(!this.mineLadder){const dead=this.mineEnemies[this.mineEnemies.length-1];if(dead)this.revealMineLadder(dead.x,dead.y);}
+      this.saveFarm();
+    }
+  }
+  updateMineCombat(delta){
+    const now=this.time.now,dt=Math.min(delta,50)/1000;
+    for(const e of this.mineEnemies||[]){
+      if(e.dead)continue;
+      const dx=this.player.x-e.x,dy=this.player.y+12-e.y,d=Math.hypot(dx,dy);
+      if(e.phase==='windup'){
+        if(now>=e.ready){e.phase='charge';e.until=now+380;e.vx=dx/Math.max(1,d)*220;e.vy=dy/Math.max(1,d)*220;this.paintMineEnemy(e);}
+      }else if(e.phase==='charge'){
+        e.x+=e.vx*dt;e.y+=e.vy*dt;
+        if(d<28&&now>this.mineInvulnerable){
+          this.mineInvulnerable=now+1000;this.energy=Math.max(0,this.energy-5);
+          this.playEffect('guard');this.cameras.main.shake(120,.006);this.notice('Hit! −5 energy');this.saveFarm();this.refreshFarmUI();
+          if(!this.energy){this.leaveHome();this.notice('Exhausted! You escaped to the surface.');return;}
+        }
+        if(now>=e.until){e.phase='chase';e.ready=now+1200;}
+      }else if(d<105&&now>=e.ready){e.phase='windup';e.ready=now+550;this.paintMineEnemy(e);}
+      else if(d>35){e.x+=dx/Math.max(1,d)*e.speed*dt;e.y+=dy/Math.max(1,d)*e.speed*dt;}
+      e.x=Phaser.Math.Clamp(e.x,-1195,-805);e.y=Phaser.Math.Clamp(e.y,-1090,-880);
+      e.g.setPosition(e.x,e.y+Math.sin(now/100+e.id)*2);
+    }
+  }
+  lootBurst(x,y,loot){
+    const colors={wood:0xb88b55,stone:0xa8aeb3,radish:0xd77a92,carrot:0xf49d45,turnip:0xd6c9a5,seeds:0xa5d07a,copper:0xd38b58,iron:0xbfc4ca,silver:0xe1e6fa,cobalt:0x639bdf,adamantite:0x8bd2a3,crystal:0xc99df8};
+    for(const [key,amount] of Object.entries(loot)){
+      for(let i=0;i<Math.min(6,amount);i++){
+        const g=this.add.graphics().setPosition(x,y).setDepth(11000);
+        g.fillStyle(0x24272a).fillRect(-5,-5,10,10);g.fillStyle(colors[key]||0xe6c77b).fillRect(-4,-4,8,8);g.fillStyle(0xffffff,.6).fillRect(-3,-3,3,2);
+        const angle=i*2.4+Math.random(),distance=12+Math.random()*20;
+        this.tweens.add({targets:g,x:x+Math.cos(angle)*distance,y:y+Math.sin(angle)*distance-12,duration:180,ease:'Quad.easeOut',onComplete:()=>{
+          if(!g.scene)return;
+          const start=this.time.now;
+          const flight=this.time.addEvent({delay:16,loop:true,callback:()=>{
+            if(!g.scene){flight.remove();return;}
+            const t=Math.min(1,(this.time.now-start)/330);
+            g.x+=(this.player.x-g.x)*(.10+t*.25);g.y+=(this.player.y+10-g.y)*(.10+t*.25);
+            if(t>=1){g.destroy();flight.remove();if(i===0){this.playEffect('coin');this.floatReward(this.player.x,this.player.y,'+'+amount+' '+key);}}
+          }});
+        }});
+      }
+    }
   }
   mineRegion(){
     return [
-      {name:'Fern Hollow',floor:0x203d36,wall:0x38614b,light:0x9aca76},
-      {name:'Copper Run',floor:0x493432,wall:0x865345,light:0xec995a},
-      {name:'Glass Grotto',floor:0x2c2b4a,wall:0x534678,light:0xb29df9}
-    ][Math.floor(this.story.depth/4)%3];
+      {name:'Fern Hollow',floor:0x203d36,wall:0x38614b,light:0x9aca76,enemy:'Moss slime',hp:2,speed:42},
+      {name:'Copper Run',floor:0x493432,wall:0x865345,light:0xec995a,enemy:'Bat',hp:3,speed:65},
+      {name:'Glass Grotto',floor:0x2c2b4a,wall:0x534678,light:0xb29df9,enemy:'Crystal crab',hp:4,speed:32}
+    ][Math.floor(this.story.depth/5)%3];
   }
   mineCondition(depth=this.story.depth){
     const floor=depth+1;
@@ -1559,7 +1656,7 @@ class WorldScene extends Phaser.Scene {
       line('The mountain mine','h2');
       line('Deepest cleared floor: '+s.depth);
       line('Follow the north road to the stone entrance near (81, 15). Enter on foot using F or click the doorway.');
-      line('Equip your pickaxe, break rocks and ore nodes, then use the revealed ladder. Every third floor contains crystals. Your lift remembers your progress.');
+      line('Equip your pickaxe, break rocks and ore nodes, then use the revealed ladder. Q swings your sword; tap nearby enemies or face them and press Use. Dodge glowing attack windups. Every third floor contains crystals. Your lift remembers your progress.');
       line('Copper 1 · Iron 12 · Silver 28 · Cobalt 50 · Adamantite 80. Forge tool sets in Craft to unlock stronger metals.');
       if(room==='MINE LIFT')line('Close the journal to resume mining. F returns to the surface.');
     }
@@ -1962,7 +2059,7 @@ class WorldScene extends Phaser.Scene {
     if(p?.crop&&p.age>=3&&!r){
       this.sitting=false;this.swingUntil=this.time.now+420;this.swingTool=5;this.picking=true;
       const dx=hitX-this.player.x,dy=hitY-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
-      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;const kind=this.harvest(p);this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice('Harvested '+kind);this.floatReward(hitX,hitY,'+'+kind);});
+      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;const kind=this.harvest(p);this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice('Harvested '+kind);this.lootBurst(hitX,hitY,{[kind]:1+Math.min(2,Math.floor(this.level('Farming')/3))+(this.perk('Farming')==='Harvest Moon'?1:0)});});
       return;
     }
     this.picking=false;if(tool>=5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
@@ -1986,7 +2083,7 @@ class WorldScene extends Phaser.Scene {
       this.removed.add(key);this.damage.delete(key);this.resources.delete(key);this.solidGroup.remove(r.body,false,false);r.body.destroy();r.sprite.destroy();
       const item=r.kind==='tree'?'wood':'stone',amount=r.kind==='tree'?5+Math.min(4,this.level('Forestry')-1)+(this.perk('Forestry')==='Lumberjack'?2:0):3;this.gain(r.kind==='tree'?'Forestry':'Mining');this.bag[item]+=amount;
       let found='';if(r.kind==='tree'&&this.perk('Forestry')==='Forager'&&(this.day+x+y)%3===0){this.bag.seeds++;found=', +1 seed';}
-      this.notice('+'+amount+' '+item+found);this.floatReward(hitX,hitY,'+'+amount+' '+item);
+      this.notice('+'+amount+' '+item+found);this.lootBurst(hitX,hitY,{[item]:amount,...(found?{seeds:1}:{})});
     }else if(this.terrain(x,y)!=='farm'){return this.notice('Choose a farm tile.');}
     else if(x>=45&&x<=51&&y>=28&&y<=32){return this.notice('Keep the farmhouse clear.');}
     else if(tool===2){if(p)return this.notice('Already tilled.');this.plots.set(key,{wet:false,crop:false,age:0});this.notice('Soil tilled.');}
@@ -2181,7 +2278,7 @@ class WorldScene extends Phaser.Scene {
     }
     this.animatePlayer(Math.abs(body.velocity.x)>8?body.velocity.x:0,Math.abs(body.velocity.y)>8?body.velocity.y:0);if(this.noticeUntil&&this.time.now>this.noticeUntil){this.farmNotice.textContent='';this.noticeUntil=0;}
     this.player.setDepth(this.insideHome?10003:this.player.y+22);
-    if(this.insideHome){this.doorHint?.setVisible(false);return;}
+    if(this.insideHome){this.doorHint?.setVisible(false);if(this.currentRoom==='MINE LIFT'&&this.inventoryPanel?.style.display!=='block')this.updateMineCombat(this.game.loop.delta);return;}
     const p=this.input.activePointer,w=this.cameras.main.getWorldPoint(p.x,p.y),d=this.interactionAt(w);
     this.doorHint.setVisible(!!d);if(d)this.doorHint.setPosition(d.x,d.y-24).setText(d.label+(d.shipping?' · Sell':d.building?' · Enter':''));
     this.updateVegetation(body.velocity.x,body.velocity.y);
