@@ -221,6 +221,11 @@ class WorldScene extends Phaser.Scene {
   }
 
   preload(){
+    const scenery=import.meta.glob(['../TileSet_V2.png','../Pixel_Interiors/**/*.png','../Cute_Fantasy_Free/**/Outdoor_Decor_Free.png'],{eager:true,query:'?url',import:'default'});
+    this.load.image('new-terrain',scenery['../TileSet_V2.png']);
+    this.load.image('new-interior',scenery['../Pixel_Interiors/Pixel_Interiors/Interior.png']);
+    this.load.image('new-decor',scenery['../Cute_Fantasy_Free/Cute_Fantasy_Free/Outdoor decoration/Outdoor_Decor_Free.png']);
+
     const uploads=import.meta.glob('../pixil-frame-0 - 2026-12-11T094304.286.png',{eager:true,query:'?url',import:'default'});
     const sheets=import.meta.glob('../character-spritesheet*.png',{eager:true,query:'?url',import:'default'});
     for(const [key,n] of Object.entries({base:2,axe:3,hoe:4,pickaxe:5,water:6,sword:7})){
@@ -480,6 +485,29 @@ class WorldScene extends Phaser.Scene {
     for(let i=0;i<5;i++)rect(120+i*16,-83,12,22,[0x80534c,0x647d60,0xc9a16b][i%3],10003);
     rect(-100,70,84,48,0x8e5547);rect(-100,70,72,36,0xc28a69);
     }else{this.furnishTownRoom(room,rect,block,label);}
+    if(room!=='MINE LIFT'){
+      const prop=(name,sx,sy,sw,sh,x,y,w,h,depth=10003)=>{
+        const tex=this.textures.get('new-interior');if(!tex.has(name))tex.add(name,0,sx,sy,sw,sh);
+        const o=this.add.image(x-1000,y-1000,'new-interior',name).setDisplaySize(w,h).setDepth(depth);this.homeObjects.push(o);return o;
+      };
+      prop('window-blue',570,248,42,40,-70,-127,54,45);
+      prop('plant-pot',430,422,32,28,202,-78,40,35);
+      prop('wall-picture',500,374,38,32,65,-126,48,40);
+      prop('rug-red',14,542,82,52,-100,70,100,63,10001);
+      if(room==='YOUR HOUSE'){
+        prop('bed-blue',14,46,48,52,-145,-55,80,108);
+        prop('bookshelf-tall',334,36,52,62,155,-77,100,80);
+        prop('table-cloth',14,260,112,64,80,10,140,80);
+      }else if(room==='OLD GENERAL STORE'||room==='FISHING SHACK'){
+        prop('bookshelf-wide',398,60,52,38,-145,-78,100,65);
+        prop('bookshelf-tall',334,36,52,62,140,-78,75,80);
+      }else if(room==='OLD INN'){
+        prop('bed-pink',110,46,48,52,-150,-55,70,96);
+        prop('bed-cream',206,46,48,52,150,-55,70,96);
+      }else{
+        prop('table-wood',138,260,68,62,0,-75,100,70);
+      }
+    }
     rect(0,151,68,18,0x493529);const door=rect(0,145,64,20,0x8b6547,10002).setInteractive({useHandCursor:true});
     door.on('pointerdown',()=>this.leaveHome());label(0,130,'Exit · F');
 
@@ -662,9 +690,21 @@ class WorldScene extends Phaser.Scene {
         if(type==='forestwall'){if(x%2===0&&y%2===0)this.drawTree(px+16,py+16);}
         if(type==='fence'){const vertical=this.terrain(x,y-1)==='fence'||this.terrain(x,y+1)==='fence';g.fillStyle(0x493a29);if(vertical){g.fillRect(px+10,py,12,32);g.fillStyle(0xa18151);g.fillRect(px+12,py,4,32);g.fillRect(px+8,py+8,16,8);}else{g.fillRect(px,py+10,32,13);g.fillStyle(0xa18151);g.fillRect(px,py+11,32,4);g.fillRect(px+12,py+6,7,22);}}
         if(['grass','farm','woods','mountain','sand'].includes(type)&&n%5===0&&!this.plots.has(x+','+y)){const kind=type==='woods'?(n%3===0?'mushroom':'fern'):type==='mountain'?'pebbles':type==='sand'?'reeds':['flowers','daisies','fern','clover'][n%4];const deco=this.add.image(px+8+n%16,py+12+n%13,'nature-'+kind).setDepth(-95);deco.decoKey=x+','+y;if(['flowers','daisies','fern','clover','reeds'].includes(kind)){deco.setOrigin(.5,1);deco.y+=deco.displayHeight/2;this.vegetation.set(deco.decoKey,deco);deco.once('destroy',()=>{this.vegetation.delete(deco.decoKey);this.swaying.delete(deco);});}}
-        if(['grass','farm','woods','road','water','sand'].includes(type)){
-          const tex=type==='water'?'ground-water':type==='road'||type==='sand'?'ground-soil':'ground-grass';
-          const src=this.textures.get(tex).getSourceImage();ctx.drawImage(src,16,16,16,16,px-i*512,py-j*512,32,32);
+        if(['grass','farm','woods','road','water','sand','mountain','cliff','valleycliff','forestwall','plaza','lot'].includes(type)){
+          const src=this.textures.get('new-terrain').getSourceImage();
+          const dx=px-i*512,dy=py-j*512;
+          let sx=48,sy=16;
+          if(type==='water'){sx=48;sy=240;}
+          else if(['road','sand','plaza','lot'].includes(type)){sx=16;sy=16;}
+          else if(type==='cliff'||type==='valleycliff'){sx=32;sy=560;}
+          else if(n%9===0){sx=48;sy=208;}
+          ctx.drawImage(src,sx,sy,16,16,dx,dy,32,32);
+          if(type==='woods'||type==='forestwall'){ctx.fillStyle='rgba(22,65,35,.20)';ctx.fillRect(dx,dy,32,32);}
+          if(type==='mountain'){ctx.fillStyle='rgba(100,95,85,.18)';ctx.fillRect(dx,dy,32,32);}
+        }
+        if(['grass','woods','sand','mountain'].includes(type)&&n%11===0){
+          const name=type==='woods'?'fungus':type==='sand'?'reed':type==='mountain'?'stone':['wildflower','sprout','bloom'][n%3];
+          ctx.drawImage(this.textures.get('scenery-'+name).getSourceImage(),px-i*512,py-j*512,32,32);
         }
         if(type==='lot'){
           const l=this.buildLots.find(l=>x>=l.x&&x<l.x+l.w&&y>=l.y&&y<l.y+l.h);
@@ -742,6 +782,11 @@ class WorldScene extends Phaser.Scene {
   }
 
   makeNatureTextures(){
+    const atlas=this.textures.get('new-decor').getSourceImage();
+    for(const [name,x,y] of [['wildflower',0,16],['sprout',16,16],['bloom',32,16],['fungus',0,32],['reed',96,32],['stone',0,48]]){
+      const t=this.textures.createCanvas('scenery-'+name,32,32);t.context.imageSmoothingEnabled=false;t.context.drawImage(atlas,x,y,16,16,0,0,32,32);t.refresh();
+    }
+
     const keys={flowers:'flower',daisies:'flower',fern:'grass-a',clover:'grass-b',mushroom:'grass-c',pebbles:'rocks',reeds:'grass-c'};
     for(const [k,v] of Object.entries(keys)){const src=this.textures.get(v).getSourceImage(),t=this.textures.createCanvas('nature-'+k,24,24);t.context.imageSmoothingEnabled=false;t.context.drawImage(src,0,0,Math.min(16,src.width),Math.min(16,src.height),0,0,24,24);t.refresh();}
   }
@@ -1454,7 +1499,7 @@ class WorldScene extends Phaser.Scene {
     this.bagSlots=Array.from({length:27},(_,i)=>{const el=slot(i,false);grid.append(el);return el;});inv.append(grid);
     const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
     const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
-    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(inv.style.display==='none'){hideTip();if(this.shippingPanel)this.shippingPanel.style.display='none';}if(e.key.toLowerCase()==='n'&&inv.style.display==='none')this.nextDay();});
+    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(inv.style.display==='none'){hideTip();if(this.shippingPanel)this.shippingPanel.style.display='none';}});
     this.input.keyboard.on('keydown-SPACE',event=>{
       if(this.insideHome&&this.currentRoom==='MINE LIFT'){
         if(event.repeat||this.book.open||this.pendingReport)return;
@@ -1581,7 +1626,7 @@ class WorldScene extends Phaser.Scene {
     g.setPosition(x,y);this.tweens.add({targets:g,alpha:0,scale:1.6,duration:260,onComplete:()=>g.destroy()});
   }
   nextDay(rest=true){
-    if(this.pendingReport)return;
+    if(!this.insideHome||this.currentRoom!=='YOUR HOUSE'||!this.sleeping||this.pendingReport)return;
     const items=Object.entries(this.sellItems).filter(([id,item])=>this.shipped[item.key]>0).map(([id,item])=>({id:Number(id),name:item.name,qty:this.shipped[item.key],price:item.price}));
     const total=items.reduce((sum,item)=>sum+item.qty*item.price,0);
     this.money+=total;for(const key of Object.keys(this.shipped))this.shipped[key]=0;this.pendingReport={day:this.day,items,total};
@@ -1697,7 +1742,7 @@ class WorldScene extends Phaser.Scene {
     if(!this.clockLabel||this.pendingReport)return;
     if(!this.sleeping&&!this.pendingReport&&this.dialogPanel?.style.display!=='block'&&this.inventoryPanel?.style.display!=='block'){
       this.dayMinute+=Math.min(delta,100)*1440/1200000;
-      if(this.dayMinute>=1440)this.nextDay(false);
+      if(this.dayMinute>=1440){this.dayMinute=1439;if(this.bedtimeWarning!==this.day){this.bedtimeWarning=this.day;this.notice('It is late. Return home and sleep to start tomorrow.');}}
     }
     const m=this.dayMinute,h=Math.floor(m/60),minute=Math.floor(m%60/5)*5;
     const stamp=(h%12||12)+':'+String(minute).padStart(2,'0')+' '+(h<12?'AM':'PM');
