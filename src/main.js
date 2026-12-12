@@ -297,15 +297,15 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');
-    this.input.keyboard.on('keydown-C',event=>{
+    this.input.keyboard.on('keydown-X',event=>{
       if(this.insideHome||event.repeat||this.shippingPanel?.style.display==='block'||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex')return;
-      this.sitting=!this.sitting;
+      this.sitting=!this.sitting;this.playEffect('click');
       if(this.sitting)this.player.body.setVelocity(0,0);
     });
     this.input.keyboard.on('keydown-Q',event=>{
       if(this.insideHome||event.repeat||this.shippingPanel?.style.display==='block'||this.inventoryPanel?.style.display==='block'||this.homePanel?.style.display==='flex'||this.time.now<(this.toolReady||0))return;
       this.toolReady=this.time.now+420;
-      this.sitting=false;this.picking=false;this.swingTool='sword';this.swingUntil=this.time.now+420;
+      this.sitting=false;this.picking=false;this.swingTool='sword';this.swingUntil=this.time.now+420;this.playEffect('strike');
     });
 
     this.streamChunks();
@@ -495,7 +495,7 @@ class WorldScene extends Phaser.Scene {
   }
   enterHome(room='YOUR HOUSE'){
     if(this.insideHome)return;
-    this.currentRoom=room;this.insideHome=true;this.outsidePosition={x:this.player.x,y:this.player.y};
+    this.playEffect('door');this.currentRoom=room;this.insideHome=true;this.outsidePosition={x:this.player.x,y:this.player.y};
     this.player.body.setVelocity(0,0);this.swingUntil=0;this.sitting=false;
     const camera=this.cameras.main;
     camera.stopFollow();camera.removeBounds();camera.setZoom(1.5);camera.centerOn(-1000,-1000);
@@ -619,7 +619,7 @@ class WorldScene extends Phaser.Scene {
   }
   sleepAtHome(){
     if(!this.insideHome||this.currentRoom!=='YOUR HOUSE'||this.sleeping)return;
-    this.sleeping=true;this.player.body.setVelocity(0,0);
+    this.playEffect('sleep');this.sleeping=true;this.player.body.setVelocity(0,0);
     this.player.body.reset(-1100,-1045);
     this.player.setVisible(false);
     const z=this.add.text(-1145,-1090,'Z z z',{fontFamily:'Silkscreen, monospace',fontSize:'20px',color:'#fff3cf'}).setDepth(10006);
@@ -1276,7 +1276,7 @@ class WorldScene extends Phaser.Scene {
   claimMineDiscovery(){
     const find=this.mineDiscovery();
     if(!find||this.story.mineFinds[find.floor]||this.energy<find.cost)return null;
-    this.energy-=find.cost;
+    this.playEffect('harvest');this.energy-=find.cost;
     for(const [key,n] of Object.entries(find.loot))this.bag[key]=(this.bag[key]||0)+n;
     this.story.mineFinds[find.floor]=this.day;
     this.gain(find.skill);this.saveFarm();this.refreshFarmUI();
@@ -1498,7 +1498,7 @@ class WorldScene extends Phaser.Scene {
         line('Old shafts · revisit a cleared layer without advancing. Each trip costs 16 energy.');
         for(const key of this.metals().slice(0,seam.tier))btn('Recover 1 '+key,()=>{
           if(this.energy<16)return;
-          this.energy-=16;b[key]++;finish('Recovered 1 '+key);
+          this.playEffect('pick');this.energy-=16;b[key]++;finish('Recovered 1 '+key);
         },this.energy<16);
       }
       line('The mine lift saves every floor. Pick a tunnel to break through. Keep every find, even when you leave. Crystal seams open every third floor.');
