@@ -646,21 +646,29 @@ class WorldScene extends Phaser.Scene {
     }
     const north=this.farmNorth(x),south=this.farmSouth(x);
     if(x<=72&&y>=north-2&&y<=south+1){
-      if(y<=north) return 'cliff';
-      if(y>=south) return 'valleycliff';
+      if(y===north) return 'cliff';
+      if(y===south) return 'valleycliff';
+      if(y<north)return 'mountain';
+      if(y>south)return 'woods';
       if(x===72) return y>=38&&y<=42?'road':'fence';
       if(x<4) return 'forestwall';
       return distance<1.8?'road':'farm';
     }
     if(this.buildLots?.some(l=>x>=l.x&&x<l.x+l.w&&y>=l.y&&y<l.y+l.h))return 'lot';
     if(distance<1.8) return 'road';
-    if(x<73&&y<north-2) return 'mountain';
+    if(x<73&&y<north-2){
+      // Two separated, one-tile escarpments with walkable grassy terraces.
+      // Leave broad breaks for access and keep the existing road clear.
+      const upper= north-8, summit=north-15;
+      if(x>=5&&x<=68&&distance>3&&!(x>=29&&x<=35)&&!(x>=55&&x<=60)&&(y===upper||y===summit))return 'cliff';
+      return 'mountain';
+    }
     if(x<75&&y>south) return 'woods';
     if(x>=135&&x<=160&&y>=84&&y<=93) return 'plaza';
     if(x>=102&&y<this.shore(x)+2.5) return 'sand';
     // Irregular escarpments beside the mountain approach and valley road.
-    if(x>=75&&x<=88&&y>=18&&y<=34&&Math.abs(x-(75+Math.round(2*Math.sin(y/4))))<=1) return 'cliff';
-    if(x>=80&&x<=125&&Math.abs(y-(67+Math.round(3*Math.sin(x/7))))<=1&&distance>3) return 'valleycliff';
+    if(x>=75&&x<=88&&y>=18&&y<=34&&x===75+Math.round(2*Math.sin(y/4))) return 'cliff';
+    if(x>=80&&x<=125&&y===67+Math.round(3*Math.sin(x/7))&&distance>3) return 'valleycliff';
     if(x>=76&&x<=130&&y>=35&&y<=86&&distance>=2.5&&distance<3.6&&(Math.floor(x/9)+Math.floor(y/11))%3!==0) return 'fence';
     if(x<3||y<2||x>189||y>109) return 'forestwall';
     return 'grass';
@@ -696,8 +704,9 @@ class WorldScene extends Phaser.Scene {
     if(type==='cliff'||type==='valleycliff'){
       // Solid rock samples from the raised grass platform, with a cap on the upper edge.
       fill('#72503e');patch(40,160,16,8,0,0,32,32);
-      if(a.rock&1){patch(40,120,16,16,0,0,32,12);patch(40,152,16,8,0,12,32,10);}
-      if(a.rock&4)patch(40,168,16,8,0,24,32,8);
+      patch(40,120,16,16,0,0,32,10);
+      patch(40,152,16,8,0,10,32,10);
+      patch(40,168,16,8,0,24,32,8);
       return;
     }
     if(['road','sand','plaza','lot'].includes(type)){
