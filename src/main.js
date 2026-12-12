@@ -1233,7 +1233,7 @@ class WorldScene extends Phaser.Scene {
       for(const [key,price] of Object.entries({radish:3,carrot:6,turnip:8})){
         const seed=key==='radish'?'seeds':key+'Seed';
         const cost=s.charter?Math.max(1,Math.floor(price*.8)):price;
-        btn('Buy '+key+' · '+cost+' G',()=>{this.money-=cost;b[seed]++;finish('Packet delivered.');},this.money<cost);
+        for(const qty of [1,5,10])btn('Buy '+qty+' '+key+' seeds · '+cost*qty+' G',()=>{if(this.money<cost*qty)return;this.money-=cost*qty;b[seed]+=qty;finish('Packets delivered.');},this.money<cost*qty);
         btn(key+' × '+b[seed]+(s.seed===key?' ✓':' • select'),()=>{s.seed=key;finish('Selected '+key);},s.seed===key);line('','div');
       }
       for(const [key,price] of Object.entries({carrot:21,turnip:26,fish:16,crystal:30,copper:7,iron:16,silver:32,cobalt:55,adamantite:95})){
