@@ -47,6 +47,174 @@ const TILE = 32;
 const WORLD_W = 192 * TILE;
 const WORLD_H = 112 * TILE;
 
+const PROFILE_KEY='hearthwood-profile-v1';
+const CHARACTER_PALETTES=[
+  {id:'natural',name:'Natural',tint:0xffffff,color:'#d8b27b'},
+  {id:'fern',name:'Fern',tint:0xb9dfba,color:'#6f9a72'},
+  {id:'river',name:'River',tint:0xb9dbef,color:'#6597b5'},
+  {id:'ember',name:'Ember',tint:0xf2b596,color:'#b96345'}
+];
+const CHARACTER_ACCESSORIES=[
+  {id:'none',name:'None',mark:'·'},
+  {id:'cap',name:'Work cap',mark:'▰'},
+  {id:'flower',name:'Wildflower',mark:'✿'},
+  {id:'bandana',name:'Bandana',mark:'◆'}
+];
+const DEFAULT_PROFILE={
+  character:{name:'Farmer',palette:'natural',tint:0xffffff,accessory:'none'},
+  settings:{masterVolume:.65,reducedMotion:false,weatherEffects:true,highContrast:false}
+};
+function normalizeProfile(value={}){
+  const rawCharacter=value.character||{},rawSettings=value.settings||{};
+  const palette=CHARACTER_PALETTES.find(option=>option.id===rawCharacter.palette)||CHARACTER_PALETTES[0];
+  const accessory=CHARACTER_ACCESSORIES.some(option=>option.id===rawCharacter.accessory)?rawCharacter.accessory:'none';
+  const name=String(rawCharacter.name||'Farmer').trim().slice(0,16)||'Farmer';
+  return {
+    character:{name,palette:palette.id,tint:palette.tint,accessory},
+    settings:{
+      masterVolume:Phaser.Math.Clamp(Number(rawSettings.masterVolume??DEFAULT_PROFILE.settings.masterVolume),0,1),
+      reducedMotion:!!rawSettings.reducedMotion,
+      weatherEffects:rawSettings.weatherEffects!==false,
+      highContrast:!!rawSettings.highContrast
+    }
+  };
+}
+function readStoredJson(key){
+  try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}
+}
+function loadTitleProfile(){
+  const profile=readStoredJson(PROFILE_KEY)||{};
+  const farm=readStoredJson('hearthwood-farm-v1')||{};
+  return normalizeProfile({
+    character:farm.character||profile.character,
+    settings:{...(farm.settings||{}),...(profile.settings||{})}
+  });
+}
+function saveTitleProfile(profile){
+  localStorage.setItem(PROFILE_KEY,JSON.stringify(normalizeProfile(profile)));
+}
+function applyPageSettings(settings){
+  if(typeof document==='undefined')return;
+  document.body.classList.toggle('high-contrast',!!settings.highContrast);
+  document.body.classList.toggle('reduced-motion',!!settings.reducedMotion);
+}
+function titleElement(tag,className,text=''){
+  const element=document.createElement(tag);
+  if(className)element.className=className;
+  if(text)element.textContent=text;
+  return element;
+}
+function showTitleScreen(){
+  document.getElementById('boot-status')?.remove();
+  document.body.classList.add('title-open');
+  const host=document.getElementById('game');
+  host.replaceChildren();
+  const overlay=titleElement('section','title-screen');
+  overlay.setAttribute('aria-label','Hearthwood title screen');
+  host.append(overlay);
+  let profile=loadTitleProfile();
+  applyPageSettings(profile.settings);
+  const hasSave=()=>!!readStoredJson('hearthwood-farm-v1');
+  const action=(label,handler,kind='')=>{
+    const button=titleElement('button','title-action '+kind,label);
+    button.type='button';button.onclick=handler;return button;
+  };
+  const shell=(eyebrow,title,description)=>{
+    overlay.replaceChildren();
+    const card=titleElement('div','title-card');
+    card.append(titleElement('div','title-eyebrow',eyebrow),titleElement('h1','title-logo',title),titleElement('p','title-description',description));
+    overlay.append(card);return card;
+  };
+  return new Promise(resolve=>{
+    const launch=mode=>{
+      profile=normalizeProfile(profile);saveTitleProfile(profile);applyPageSettings(profile.settings);
+      if(mode==='new')localStorage.removeItem('hearthwood-farm-v1');
+      document.body.classList.remove('title-open');overlay.remove();
+      resolve({mode,profile});
+    };
+    const home=()=>{
+      const card=shell('THE LANTERN ROAD','HEARTHWOOD','Restore a quiet riverside town, grow a living farm, and uncover what the flood left behind.');
+      const menu=titleElement('div','title-menu');
+      menu.append(
+        action('Continue',()=>launch('continue'),'primary'),
+        action('New Game',creator),
+        action('Settings',settings)
+      );
+      const continueButton=menu.firstElementChild;
+      continueButton.disabled=!hasSave();
+      if(!hasSave())continueButton.title='No saved farm yet';
+      card.append(menu,titleElement('p','title-hint',hasSave()?'A farm save was found. Continue or begin again.':'Create your first farmer to begin.'));
+    };
+    const creator=()=>{
+      const card=shell('NEW BEGINNING','CREATE YOUR FARMER','Choose a name and look. You can see these details in the world and throughout the journal.');
+      const form=titleElement('div','creator-layout');
+      const preview=titleElement('div','character-preview');
+      const drawPreview=()=>{
+        const palette=CHARACTER_PALETTES.find(option=>option.id===profile.character.palette)||CHARACTER_PALETTES[0];
+        preview.style.setProperty('--farmer-color',palette.color);
+        preview.replaceChildren(titleElement('span','preview-accessory',CHARACTER_ACCESSORIES.find(option=>option.id===profile.character.accessory)?.mark||''),titleElement('span','preview-head'),titleElement('span','preview-body'),titleElement('strong','preview-name',profile.character.name||'Farmer'));
+      };
+      const controls=titleElement('div','creator-controls');
+      const nameLabel=titleElement('label','title-field','Name');
+      const nameInput=titleElement('input','title-input');
+      nameInput.maxLength=16;nameInput.value=profile.character.name;nameInput.autocomplete='off';
+      nameInput.oninput=()=>{profile.character.name=nameInput.value.slice(0,16);drawPreview();};
+      nameLabel.append(nameInput,titleElement('small','field-help','1–16 characters'));
+      const picker=(label,options,key)=>{
+        const wrap=titleElement('fieldset','choice-field');wrap.append(titleElement('legend','',label));
+        const row=titleElement('div','choice-row');
+        for(const option of options){
+          const button=action(option.name,()=>{
+            profile.character[key]=option.id;
+            if(key==='palette')profile.character.tint=option.tint;
+            pickerButtons.forEach(item=>item.classList.toggle('selected',item.dataset.value===option.id));
+            drawPreview();
+          },'choice');
+          button.dataset.value=option.id;
+          button.classList.toggle('selected',profile.character[key]===option.id);
+          row.append(button);
+        }
+        const pickerButtons=[...row.children];wrap.append(row);return wrap;
+      };
+      controls.append(nameLabel,picker('Palette',CHARACTER_PALETTES,'palette'),picker('Accessory',CHARACTER_ACCESSORIES,'accessory'));
+      form.append(preview,controls);card.append(form);
+      if(hasSave())card.append(titleElement('p','new-game-warning','Starting will replace the current farm save. Your settings remain.'));
+      const buttons=titleElement('div','title-menu horizontal');
+      buttons.append(action('Back',home),action(hasSave()?'Replace Save & Begin':'Begin',()=>{
+        profile.character.name=nameInput.value.trim().slice(0,16);
+        if(!profile.character.name){nameInput.setCustomValidity('Enter a name.');nameInput.reportValidity();return;}
+        launch('new');
+      },'primary'));
+      card.append(buttons);drawPreview();nameInput.focus();
+    };
+    const settings=()=>{
+      const card=shell('OPTIONS','SETTINGS','Changes are saved for both new and existing farms.');
+      const panel=titleElement('div','settings-panel');
+      const volume=titleElement('label','setting-row');
+      volume.append(titleElement('span','','Volume '+Math.round(profile.settings.masterVolume*100)+'%'));
+      const slider=titleElement('input','title-slider');slider.type='range';slider.min='0';slider.max='1';slider.step='.05';slider.value=profile.settings.masterVolume;
+      slider.oninput=()=>{profile.settings.masterVolume=Number(slider.value);volume.firstElementChild.textContent='Volume '+Math.round(profile.settings.masterVolume*100)+'%';};
+      volume.append(slider);panel.append(volume);
+      for(const [key,label,help] of [
+        ['reducedMotion','Reduced motion','Less vegetation movement and fewer weather particles.'],
+        ['weatherEffects','Weather particles','Show rain, snow, leaves, and wind.'],
+        ['highContrast','High contrast','Increase interface and focus contrast.']
+      ]){
+        const row=titleElement('label','setting-row check-row');
+        const input=titleElement('input','');input.type='checkbox';input.checked=profile.settings[key];
+        input.onchange=()=>{profile.settings[key]=input.checked;applyPageSettings(profile.settings);};
+        const copy=titleElement('span','setting-copy');copy.append(titleElement('strong','',label),titleElement('small','',help));
+        row.append(input,copy);panel.append(row);
+      }
+      card.append(panel);
+      const buttons=titleElement('div','title-menu horizontal');
+      buttons.append(action('Back',home),action('Save Settings',()=>{profile=normalizeProfile(profile);saveTitleProfile(profile);applyPageSettings(profile.settings);home();},'primary'));
+      card.append(buttons);
+    };
+    home();
+  });
+}
+
 class WorldScene extends Phaser.Scene {
   constructor() {
     super('World');
@@ -67,7 +235,7 @@ class WorldScene extends Phaser.Scene {
     // Arcade Physics defaults to canvas dimensions, not the map dimensions.
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.vegetation=new Map();this.swaying=new Set();
-    this.initFarm();
+    this.initFarm();this.sound.volume=this.settings.masterVolume;
     this.makeTreeTextures();
     this.makeNatureTextures();
     this.makeCharacterAssets();this.makeRoots();
@@ -1101,7 +1269,7 @@ class WorldScene extends Phaser.Scene {
   atmosphere(){
     if(this.time.now<(this.nextSky||0))return;
     this.nextSky=this.time.now+50;
-    const g=this.wind,c=this.cameras.main,t=this.time.now/1000,w=this.weather();
+    const g=this.wind,c=this.cameras.main,t=this.settings.reducedMotion?0:this.time.now/1000,w=this.weather();
     g.clear();this.dayShade.style.backgroundImage='none';
     if(this.insideHome)return;
     const tint=[0xffffff,0xfff2ba,0xffbc85,0xcfe6ff][this.season()];
@@ -1114,8 +1282,9 @@ class WorldScene extends Phaser.Scene {
       lights.push('radial-gradient(circle at '+x+'% '+y+'%,rgba(255,195,88,.68),transparent '+(90+4*Math.sin(t*5))+'px)');
     }
     if(lights.length)this.dayShade.style.backgroundImage=lights.slice(0,18).join(',');
-    const rain=w==='Rain',snow=w==='Snow',speed=w==='Wind'?125:30;
-    for(let i=0;i<(rain?115:snow?60:22);i++){
+    if(!this.settings.weatherEffects)return;
+    const rain=w==='Rain',snow=w==='Snow',speed=w==='Wind'?125:30,density=this.settings.reducedMotion ? .28 : 1;
+    for(let i=0;i<Math.ceil((rain?115:snow?60:22)*density);i++){
       const x=(i*177.71+t*(speed+i%8)+Math.sin(t+i)*9)%c.width;
       const y=(i*89.3+t*(rain?440:snow?55:12)+Math.sin(i+t)*4+10)%c.height;
       if(rain)g.lineStyle(1,0xb6ddfa,.6).lineBetween(x,y,x-2,y+11);
@@ -1167,6 +1336,9 @@ class WorldScene extends Phaser.Scene {
   initFarm(){
     this.resources=new Map();this.plotViews=new Map();this.damage=new Map();
     let save={};try{save=JSON.parse(localStorage.getItem('hearthwood-farm-v1')||'{}')||{};}catch{}
+    const launch=(typeof window!=='undefined'&&window.hearthwoodLaunch?.profile)||loadTitleProfile();
+    const farmProfile=normalizeProfile({character:save.character||launch.character,settings:{...(save.settings||{}),...launch.settings}});
+    this.character=farmProfile.character;this.settings=farmProfile.settings;applyPageSettings(this.settings);
     this.story={rank:0,tiles:{},storage:{},seed:"radish",depth:0,friends:{},gifts:{},talk:{},xp:{},perks:{},requests:{},...save.story};
     this.story.perks=this.story.perks||{};this.story.requests=this.story.requests||{};this.story.friends=this.story.friends||{};this.story.xp=this.story.xp||{};
     this.damage=new Map(save.damage||[]);this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
@@ -1181,7 +1353,7 @@ class WorldScene extends Phaser.Scene {
     }
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
-  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({damage:[...this.damage],story:this.story,removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
+  saveFarm(){try{localStorage.setItem('hearthwood-farm-v1',JSON.stringify({character:this.character,settings:this.settings,damage:[...this.damage],story:this.story,removed:[...this.removed],plots:[...this.plots],bag:this.bag,money:this.money,shipped:this.shipped,pendingReport:this.pendingReport,inventoryLayout:this.inventoryLayout,day:this.day,dayMinute:this.dayMinute,energy:this.energy}));}catch{}}
   createFarmUI(){
     const host=document.getElementById('game');
     const panel=document.createElement('div');panel.style.cssText='position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:8;max-width:98%;padding:4px;color:#fff4d5;font:12px Silkscreen, monospace;text-align:center;';
@@ -1267,9 +1439,9 @@ class WorldScene extends Phaser.Scene {
     });
     this.moneyLabel.textContent='G '+this.money;
     this.energyText.textContent=this.energy+' / 100';this.energyFill.style.height=Math.max(0,this.energy)+'%';this.energyFill.style.background=this.energy<20?'#d46b4c':this.energy<45?'#d4b65c':'#82b85b';
-    this.farmStatus.textContent='Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · N: Next day';
+    this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · N: Next day';
     const chapter=document.querySelector('.chapter');
-    if(chapter)chapter.innerHTML='DAY '+this.day+' <span>·</span> EARLY SPRING';
+    if(chapter)chapter.innerHTML=this.character.name.toUpperCase()+' <span>·</span> DAY '+this.day;
   }
   notice(s){this.farmNotice.textContent=s;this.noticeUntil=this.time.now+2600;}
   drawPlot(x,y){
@@ -1414,8 +1586,18 @@ class WorldScene extends Phaser.Scene {
   drawPlayer(container){
     this.playerShadow=this.add.graphics();
     this.playerShadow.fillStyle(0x26352a,.35).fillEllipse(0,22,26,9);
-    this.playerArt=this.add.sprite(0,22,'character-base','idle-base-down-0').setOrigin(.5,.84).setScale(1.25);
-    container.add([this.playerShadow,this.playerArt]);
+    this.playerArt=this.add.sprite(0,22,'character-base','idle-base-down-0').setOrigin(.5,.84).setScale(1.25).setTint(this.character.tint);
+    this.playerAccessory=this.add.graphics().setDepth(2);
+    if(this.character.accessory==='cap'){
+      this.playerAccessory.fillStyle(0x496c58).fillRoundedRect(-12,-31,24,8,2).fillRect(7,-25,10,3);
+    }else if(this.character.accessory==='flower'){
+      this.playerAccessory.fillStyle(0x4d7a4b).fillRect(9,-31,2,11);
+      this.playerAccessory.fillStyle(0xf0cf68);for(const [x,y] of [[10,-33],[7,-31],[13,-31],[10,-28]])this.playerAccessory.fillCircle(x,y,3);
+      this.playerAccessory.fillStyle(0x7a4f35).fillCircle(10,-31,2);
+    }else if(this.character.accessory==='bandana'){
+      this.playerAccessory.fillStyle(0xb34e4c).fillRect(-13,-25,26,4).fillTriangle(11,-24,19,-20,12,-18);
+    }
+    container.add([this.playerShadow,this.playerArt,this.playerAccessory]);
     this.facing='down';
   }
 
@@ -1432,6 +1614,7 @@ class WorldScene extends Phaser.Scene {
       this.currentPlayerAnimation=key;
       const large=active&&['axe','pickaxe','sword'].includes(action);
       this.playerArt.setOrigin(.5,large ? .67 : .84);
+      this.playerAccessory?.setVisible(!large);
     }
   }
 
@@ -1452,6 +1635,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   updateVegetation(vx,vy){
+    if(this.settings.reducedMotion){for(const d of this.swaying)d.setAngle(0).setScale(1);this.swaying.clear();return;}
     const now=this.time.now,px=this.player.x,py=this.player.y+18;
     if(Math.hypot(vx,vy)>12){
       const tx=Math.floor(px/32),ty=Math.floor(py/32);
@@ -1562,8 +1746,11 @@ window.addEventListener('unhandledrejection', (event) => {
   showStartupError('HEARTHWOOD STARTUP ERROR', event.reason?.stack || event.reason);
 });
 
-async function bootGame(){
+async function bootGame(launch){
 try {
+  window.hearthwoodLaunch=launch;
+  const subtitle=document.querySelector('.brand-subtitle');
+  if(subtitle)subtitle.textContent='Welcome, '+launch.profile.character.name;
   await Promise.race([document.fonts.load('16px "Silkscreen"').catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1800))]);
   const game = new Phaser.Game(config);
   game.events.once('ready', () => {
@@ -1574,4 +1761,4 @@ try {
 }
 
 }
-bootGame();
+showTitleScreen().then(bootGame).catch(error=>showStartupError('HEARTHWOOD COULD NOT START',error.stack||error));
