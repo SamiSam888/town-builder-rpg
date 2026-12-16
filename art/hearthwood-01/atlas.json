@@ -1,0 +1,273 @@
+{
+  "masks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    19,
+    23,
+    27,
+    31,
+    38,
+    39,
+    46,
+    47,
+    55,
+    63,
+    76,
+    77,
+    78,
+    79,
+    95,
+    110,
+    111,
+    127,
+    137,
+    139,
+    141,
+    143,
+    155,
+    159,
+    175,
+    191,
+    205,
+    207,
+    223,
+    239,
+    255
+  ],
+  "actions": {
+    "idle": 2,
+    "walk": 9,
+    "run": 8,
+    "sit": 2,
+    "axe": 10,
+    "pickaxe": 10,
+    "sword": 6,
+    "hoe": 8,
+    "water": 8,
+    "plant": 3,
+    "harvest": 3,
+    "fish": 8
+  },
+  "cast": [
+    "Farmer",
+    "Mara",
+    "Elias",
+    "Jun",
+    "Ada",
+    "Finn",
+    "Rowan"
+  ],
+  "crops": [
+    "carrot",
+    "turnip",
+    "radish",
+    "beet",
+    "potato",
+    "cabbage",
+    "tomato",
+    "eggplant",
+    "pumpkin",
+    "corn",
+    "pepper",
+    "onion",
+    "leek",
+    "broccoli",
+    "cauliflower",
+    "cucumber"
+  ],
+  "props": [
+    "hay bale",
+    "hay stack",
+    "wagon",
+    "barrel",
+    "lantern",
+    "torch",
+    "scarecrow",
+    "crate",
+    "oak chest",
+    "iron chest",
+    "sign",
+    "planter",
+    "well",
+    "log pile",
+    "milk churn",
+    "fence"
+  ],
+  "atlases": {
+    "orchard": {
+      "width": 64,
+      "height": 80,
+      "columns": 4,
+      "rows": 4,
+      "info": "Columns oak, fir, aspen, apple. Rows spring, summer, fall, winter. Trunk origin 32,74."
+    },
+    "terrain": {
+      "width": 16,
+      "height": 16,
+      "columns": 47,
+      "rows": 4,
+      "info": "Rows dry earth, watered earth, water, meadow on dirt."
+    },
+    "paths": {
+      "width": 16,
+      "height": 16,
+      "columns": 47,
+      "rows": 4,
+      "info": "Transparent overlays: slate, oak boards, brick, crystal mosaic."
+    },
+    "banks": {
+      "width": 16,
+      "height": 16,
+      "columns": 47,
+      "rows": 12,
+      "info": "Four seasonal groups of three rows: grass on soil, water on grass, grassy ledge with one-tile front. Adjacent terraces join on the same mask."
+    },
+    "grass": {
+      "width": 16,
+      "height": 16,
+      "columns": 8,
+      "rows": 4,
+      "info": "Rows spring to winter. Columns plain, tufts, flowers, clover, stones, sparse blades, fallen leaves, mixed."
+    },
+    "farmer-idle": {
+      "width": 64,
+      "height": 64,
+      "columns": 2,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-walk": {
+      "width": 64,
+      "height": 64,
+      "columns": 9,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-run": {
+      "width": 64,
+      "height": 64,
+      "columns": 8,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-sit": {
+      "width": 64,
+      "height": 64,
+      "columns": 2,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-axe": {
+      "width": 128,
+      "height": 128,
+      "columns": 10,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-pickaxe": {
+      "width": 128,
+      "height": 128,
+      "columns": 10,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-sword": {
+      "width": 128,
+      "height": 128,
+      "columns": 6,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-hoe": {
+      "width": 64,
+      "height": 64,
+      "columns": 8,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-water": {
+      "width": 64,
+      "height": 64,
+      "columns": 8,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-plant": {
+      "width": 64,
+      "height": 64,
+      "columns": 3,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-harvest": {
+      "width": 64,
+      "height": 64,
+      "columns": 3,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "farmer-fish": {
+      "width": 128,
+      "height": 128,
+      "columns": 8,
+      "rows": 4,
+      "info": "Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."
+    },
+    "residents": {
+      "width": 64,
+      "height": 64,
+      "columns": 11,
+      "rows": 24,
+      "info": "Four rows per resident: Mara, Elias, Jun, Ada, Finn, Rowan. Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height). Columns 0–1 idle, 2–10 walk."
+    },
+    "vegetables": {
+      "width": 16,
+      "height": 16,
+      "columns": 5,
+      "rows": 16,
+      "info": "Rows carrot, turnip, radish, beet, potato, cabbage, tomato, eggplant, pumpkin, corn, pepper, onion, leek, broccoli, cauliflower, cucumber. Columns sprout, young, developing, harvestable, inventory."
+    },
+    "outdoors": {
+      "width": 48,
+      "height": 48,
+      "columns": 4,
+      "rows": 4,
+      "info": "Row-major: hay bale, hay stack, wagon, barrel, lantern, torch, scarecrow, crate, oak chest, iron chest, sign, planter, well, log pile, milk churn, fence. Ground at y 42."
+    },
+    "firelight": {
+      "width": 48,
+      "height": 48,
+      "columns": 4,
+      "rows": 2,
+      "info": "Lantern, torch. Loop at 6 fps."
+    },
+    "field-study": {
+      "width": 384,
+      "height": 224,
+      "columns": 1,
+      "rows": 1,
+      "info": "Art preview made from native atlas cells, not live gameplay."
+    },
+    "catalog": {
+      "width": 960,
+      "height": 912,
+      "columns": 1,
+      "rows": 1,
+      "info": "Enlarged contact sheet."
+    }
+  }
+}

@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearthwood • Art studio</title>
+<style>body{margin:2rem auto;padding:0 1rem;max-width:960px;background:#163530;color:#f9edcb;font:17px system-ui}h1{font-family:Georgia;font-size:38px}button,select,a{color:#1e342e;background:#f4d188;border:0;padding:9px;border-radius:6px;font:inherit;margin:4px}canvas,img{display:block;image-rendering:pixelated;background:#efe6cc;margin:1rem auto;max-width:100%}canvas{width:100%;height:auto}img{width:100%}label{display:inline-block}</style>
+<h1>Hearthwood • Art studio</h1>
+<label>Sheet <select id="sheet"></select></label>
+<label>Row <select id="row"></select></label>
+<label>Frames/sec <input id="fps" type="range" min="1" max="24" value="12"></label>
+<button id="pause">Pause</button><button id="step">Step</button>
+<p id="note"></p><a id="save">Save PNG</a>
+<canvas width="480" height="160"></canvas>
+<img id="grid" alt="Selected sprite sheet">
+<script>
+const atlas={"orchard":{"width":64,"height":80,"columns":4,"rows":4,"info":"Columns oak, fir, aspen, apple. Rows spring, summer, fall, winter. Trunk origin 32,74."},"terrain":{"width":16,"height":16,"columns":47,"rows":4,"info":"Rows dry earth, watered earth, water, meadow on dirt."},"paths":{"width":16,"height":16,"columns":47,"rows":4,"info":"Transparent overlays: slate, oak boards, brick, crystal mosaic."},"banks":{"width":16,"height":16,"columns":47,"rows":12,"info":"Four seasonal groups of three rows: grass on soil, water on grass, grassy ledge with one-tile front. Adjacent terraces join on the same mask."},"grass":{"width":16,"height":16,"columns":8,"rows":4,"info":"Rows spring to winter. Columns plain, tufts, flowers, clover, stones, sparse blades, fallen leaves, mixed."},"farmer-idle":{"width":64,"height":64,"columns":2,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-walk":{"width":64,"height":64,"columns":9,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-run":{"width":64,"height":64,"columns":8,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-sit":{"width":64,"height":64,"columns":2,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-axe":{"width":128,"height":128,"columns":10,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-pickaxe":{"width":128,"height":128,"columns":10,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-sword":{"width":128,"height":128,"columns":6,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-hoe":{"width":64,"height":64,"columns":8,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-water":{"width":64,"height":64,"columns":8,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-plant":{"width":64,"height":64,"columns":3,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-harvest":{"width":64,"height":64,"columns":3,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"farmer-fish":{"width":128,"height":128,"columns":8,"rows":4,"info":"Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height)."},"residents":{"width":64,"height":64,"columns":11,"rows":24,"info":"Four rows per resident: Mara, Elias, Jun, Ada, Finn, Rowan. Rows up, left, down, right. Feet at center x, y = floor(0.84 * frame height). Columns 0–1 idle, 2–10 walk."},"vegetables":{"width":16,"height":16,"columns":5,"rows":16,"info":"Rows carrot, turnip, radish, beet, potato, cabbage, tomato, eggplant, pumpkin, corn, pepper, onion, leek, broccoli, cauliflower, cucumber. Columns sprout, young, developing, harvestable, inventory."},"outdoors":{"width":48,"height":48,"columns":4,"rows":4,"info":"Row-major: hay bale, hay stack, wagon, barrel, lantern, torch, scarecrow, crate, oak chest, iron chest, sign, planter, well, log pile, milk churn, fence. Ground at y 42."},"firelight":{"width":48,"height":48,"columns":4,"rows":2,"info":"Lantern, torch. Loop at 6 fps."},"field-study":{"width":384,"height":224,"columns":1,"rows":1,"info":"Art preview made from native atlas cells, not live gameplay."},"catalog":{"width":960,"height":912,"columns":1,"rows":1,"info":"Enlarged contact sheet."}}, $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d')
+ctx.imageSmoothingEnabled=false
+let frame=0,last=0,play=!matchMedia('(prefers-reduced-motion: reduce)').matches
+for(const key of Object.keys(atlas))$('sheet').add(new Option(key,key))
+function sync(){$('pause').textContent=play?'Pause':'Play'}
+function change(){
+ const key=$('sheet').value,a=atlas[key]
+ $('row').replaceChildren()
+ for(let i=0;i<a.rows;i++)$('row').add(new Option(key==='residents'?['Mara','Elias','Jun','Ada','Finn','Rowan'][i>>2]+' '+['up','left','down','right'][i%4]:key.startsWith('farmer')?['up','left','down','right'][i]:i,i))
+ $('row').value=key.startsWith('farmer')?'2':'0'
+ $('note').textContent=a.info+' • '+a.width+' × '+a.height+' px'
+ $('save').href=$('grid').src=key+'.png';$('save').download=key+'.png'
+ $('fps').value=({'farmer-idle':3,'farmer-run':15,'farmer-axe':24,'farmer-pickaxe':24,'farmer-sword':14,'farmer-hoe':19,'farmer-water':19,'farmer-sit':2,'farmer-plant':7,'farmer-harvest':7,firelight:6})[key]||12
+ frame=0;play=(key.startsWith('farmer')||key==='residents'||key==='firelight')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;sync()
+}
+$('sheet').onchange=change;$('sheet').value='farmer-walk';change()
+$('pause').onclick=()=>{play=!play;sync()}
+$('step').onclick=()=>{play=false;frame++;sync()}
+function tick(t){
+ let a=atlas[$('sheet').value],im=$('grid')
+ if(play&&t-last>=1000/Number($('fps').value)){frame++;last=t}
+ ctx.clearRect(0,0,480,160)
+ if(im.complete&&im.naturalWidth){
+ let w=a.width,h=a.height,s=Math.min(5,Math.max(1,Math.floor(160/h)))
+ if(h<=160 && w<=160)for(let j=-1;j<=1;j++){let k=(frame+j+a.columns)%a.columns;ctx.globalAlpha=j ? .4 : 1;ctx.drawImage(im,k*w,Number($('row').value)*h,w,h,240+j*160-w*s/2,80-h*s/2,w*s,h*s)}
+ }
+ requestAnimationFrame(tick)
+}
+requestAnimationFrame(tick)
+</script></html>
