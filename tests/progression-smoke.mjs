@@ -1,8 +1,10 @@
-import fs from 'node:fs';
+import { register } from 'node:module';
 import assert from 'node:assert/strict';
 
-const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-const moduleSource=source.slice(source.indexOf('const TILE'),source.indexOf('const config =')).replaceAll('import.meta','meta');
+register('./phaser-loader.mjs', import.meta.url);
+const { WorldScene } = await import('../src/scene.js');
+const { normalizeProfile, loadTitleProfile, saveTitleProfile } = await import('../src/title.js');
+
 const values=new Map();
 const storage={
   getItem:key=>values.get(key)??null,
@@ -10,10 +12,7 @@ const storage={
   removeItem:key=>values.delete(key),
   clear:()=>values.clear()
 };
-const Phaser={Scene:class{},Math:{Clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}};
-const api=new Function('Phaser','localStorage',moduleSource+';return {WorldScene,normalizeProfile,loadTitleProfile,saveTitleProfile}')(Phaser,storage);
-const {WorldScene,normalizeProfile,loadTitleProfile,saveTitleProfile}=api;
-
+Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
 const normalized=normalizeProfile({
   character:{name:'  River Stone has a very long name  ',palette:'missing',accessory:'flower'},
   settings:{masterVolume:9,reducedMotion:true,weatherEffects:false,highContrast:true}
@@ -146,9 +145,9 @@ class Element {
   replaceChildren(){nodes.length=0;}
   append(el){nodes.push(el);el.isConnected=true;}
 }
-const doc={createElement:()=>new Element()};
-const SceneUI=new Function('Phaser','localStorage','document',moduleSource+';return WorldScene')(Phaser,storage,doc);
-Object.setPrototypeOf(ui,SceneUI.prototype);
+const doc={body:new Element(),createElement:()=>new Element()};
+globalThis.document = doc;
+Object.setPrototypeOf(ui,WorldScene.prototype);
 Object.assign(ui,{book:new Element(),input:{keyboard:{}},inventoryPanel:{style:{}}});
 const visible=()=>nodes.map(el=>el.textContent).join(' ');
 ui.journal();
@@ -172,7 +171,7 @@ console.log('dialogue and journal screen checks passed');
 
 function welcomeScene(reducedMotion){
   const scene=game();
-  Object.setPrototypeOf(scene,SceneUI.prototype);
+  Object.setPrototypeOf(scene,WorldScene.prototype);
   const sprite={setOrigin(){return this;},setScale(){return this;},setTint(){return this;},setDepth(){return this;},play(key){this.anim=key;},destroy(){this.dead=true;}};
   const book=new Element();
   book.classList.add=()=>{};
@@ -235,7 +234,7 @@ assert.equal(field.story.soilTrial.count,19);
 assert.equal(field.firstChapter(),'growing');
 field.harvest({kind:'carrot',crop:true,age:3});
 assert.equal(field.firstChapter(),'ruins');
-Object.setPrototypeOf(field,SceneUI.prototype);
+Object.setPrototypeOf(field,WorldScene.prototype);
 let focus=[];
 field.settings.reducedMotion=true;
 const dialog=new Element();
