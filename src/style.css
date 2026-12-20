@@ -292,7 +292,7 @@ body.touch-layout .legacy-hud-button,body.touch-layout .farm-open,body.touch-lay
 .touch-layout .farm-notice{font-size:11px;line-height:1.4;text-shadow:1px 1px 0 #1a271c,-1px -1px 0 #1a271c!important;min-height:18px!important;padding:2px 0}
 .touch-layout .farm-notice:empty{display:none}
 .touch-layout #game:has(.inventory-panel[style*="display: block"]) :is(.touch-controls,.touch-tool-dock,.farm-hud,.touch-menu),
-.touch-layout #game:has(.inventory-panel[style*="display:block"]) :is(.touch-controls,.touch-tool-dock,.farm-hud,.touch-menu){visibility:hidden}
+.touch-layout #game:has(.inventory-panel[style*="display:block"]) :is(.touch-controls,.touch-tool-dock,.farm-hud,.touch-menu){display:none!important}
 
 /* Both phone orientations share controls; landscape places the toolbar
    between the two thumb zones, leaving the world center clear. */
