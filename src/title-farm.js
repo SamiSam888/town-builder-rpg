@@ -16,7 +16,7 @@ const wrap=(n,m)=>(n%m+m)%m;
 export function panoramaCamera(seconds,width,still=false){
   // Portrait starts over the kitchen garden; wide screens reveal the entire
   // first homestead. Wrap seamlessly after passing the last orchard.
-  const start=width<260?242:64;
+  const start=width<260?174:64;
   return wrap(start+(still?0:seconds*11),W);
 }
 export function farmActorPosition(seconds,actor){
@@ -36,7 +36,7 @@ function image(c,assets,key,x,y,w,h,source){
   else c.drawImage(im,Math.round(x),Math.round(y),Math.round(w),Math.round(h));
 }
 function tree(c,a,x,y,variant=0,big=false){
-  const frames=[[97,0,19,48],[116,0,18,48],[134,0,17,48],[151,0,28,48],[179,0,22,48]];
+  const frames=[[97,0,13,48],[112,0,16,48],[128,0,16,48],[149,0,23,48],[176,0,16,48]];
   const s=frames[variant%frames.length],scale=big?1.55:1.2,w=Math.round(s[2]*scale),h=Math.round(48*scale);
   ellipse(c,'#496c3e88',x+4,y-1,w*.58,5);
   image(c,a,'tree',x-w/2,y-h,w,h,s);
@@ -44,8 +44,11 @@ function tree(c,a,x,y,variant=0,big=false){
 function orchardTree(c,x,y,n){
   ellipse(c,'#496b3d88',x+6,y,21,7);
   rect(c,'#71462f',x-3,y-26,7,26); rect(c,'#a57440',x-2,y-24,3,23);
-  pixelShape(c,'#345f43',x-22,y-51,44,36);pixelShape(c,'#4e8b4d',x-20,y-54,40,31);
-  pixelShape(c,'#73a958',x-17,y-54,29,23);pixelShape(c,'#96bc66',x-14,y-52,18,10);
+  // Stepped overlapping leaf clusters instead of rectangular canopies.
+  const crown=(color,xx,yy,w,h)=>{rect(c,color,xx+6,yy,w-12,h);rect(c,color,xx+3,yy+3,w-6,h-6);rect(c,color,xx,yy+7,w,h-14);};
+  crown('#345f43',x-22,y-51,44,37);crown('#4e8b4d',x-21,y-54,41,34);
+  crown('#659d50',x-18,y-56,32,30);crown('#79ad5b',x-19,y-51,24,19);
+  crown('#8db864',x-13,y-57,23,17);crown('#568f4d',x+1,y-47,18,24);
   for(let i=0;i<6;i++){const xx=x-15+((i*13+n*7)%29),yy=y-45+((i*11+n*3)%19);rect(c,'#a95a3f',xx,yy,4,4);rect(c,'#e7a15d',xx,yy,2,2);}
 }
 function house(c,a,x,y,type='house_01',size=1){

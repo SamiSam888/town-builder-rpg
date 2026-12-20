@@ -64,11 +64,11 @@ const canvasContext={
 };
 const fakeDoc={createElement:()=>({getContext:()=>canvasContext})};
 const preview=new Function('document',previewSource+';return {panoramaCamera,farmActorPosition,makeLandscape,drawActors,panoramaWidth,panoramaHeight}')(fakeDoc);
-assert.equal(preview.panoramaCamera(0,165),242);
+assert.equal(preview.panoramaCamera(0,165),174);
 assert.equal(preview.panoramaCamera(0,640),64);
 assert.equal(preview.panoramaCamera(10,640),174);
 assert.equal(preview.panoramaCamera(preview.panoramaWidth/11,640),64);
-assert.equal(preview.panoramaCamera(80,165,true),242);
+assert.equal(preview.panoramaCamera(80,165,true),174);
 const actor={x:100,y:200,dx:40,dy:0,speed:1,phase:0};
 assert.equal(preview.farmActorPosition(.5,actor).x,120);
 assert.equal(preview.farmActorPosition(1.5,actor).x,120);

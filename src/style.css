@@ -404,7 +404,7 @@ body.title-open :is(.topbar,.statusbar,.corner-note){display:none!important}
 .title-screen.title-home{display:flex;align-items:center;justify-content:flex-start;padding:clamp(24px,5vw,82px);overflow:hidden}
 .title-card.title-home-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;overflow:visible;width:min(425px,44%);padding:clamp(18px,2.9vw,32px);border:2px solid #c6ac75;border-radius:8px;background:linear-gradient(145deg,#203e30f2,#16291fee);box-shadow:0 5px 0 #172a20a8,0 0 0 4px #263b2a9e,0 16px 44px #12291f70,inset 0 0 0 2px #566c49}
 .title-home-card .title-eyebrow{letter-spacing:.15em;font-size:10px;color:#e1c389;margin:0 0 8px}
-.title-home-card .title-logo{font-size:clamp(25px,3.8vw,51px);line-height:1.05;letter-spacing:-.045em;color:#fff0c3;margin:3px 0 10px;white-space:nowrap;text-shadow:0 2px #f1d291,2px 3px #935b36,3px 5px #122b1f}
+.title-home-card .title-logo{font-size:clamp(25px,3.8vw,41px);line-height:1.05;letter-spacing:-.045em;color:#fff0c3;margin:3px 0 10px;white-space:nowrap;text-shadow:0 2px #f1d291,2px 3px #935b36,3px 5px #122b1f}
 .title-home-card .title-description{font-size:12px;line-height:1.4;margin:2px 0 11px;color:#c8d8b5}
 .title-home-card .title-menu{display:grid;gap:8px;width:100%;margin:10px 0 0}
 .title-home-card .title-action{border-radius:4px;min-height:46px;font-size:12px;background:#385943;border-color:#8fa676;box-shadow:0 2px 0 #10291f,inset 0 1px #a6c38c45}
