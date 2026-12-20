@@ -218,3 +218,21 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
   #game dialog.farm-welcome {inset:auto 0 1vh;padding:8px 12px!important;}
   #game dialog.farm-welcome p {font-size:11px;margin:4px 0;}
 }
+
+/* Homestead expansion — compact, keyboard-friendly workshop panels. */
+.farm-open{position:absolute;left:12px;top:calc(48% + 84px);z-index:12;background:#354a38;color:#fff1c9;border:2px solid #d3ab70;padding:8px;cursor:pointer;font:inherit}
+.farm-placement{position:absolute;z-index:15;left:50%;top:10px;transform:translateX(-50%);width:min(430px,75%);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:2px solid #d3b67c;background:#263b2eea;color:#fff2ce;box-shadow:0 4px 16px #1b211c77;border-radius:7px}
+.farm-placement[hidden]{display:none}
+.farm-placement strong,.farm-placement small{display:block;font-family:system-ui}
+.farm-placement small{font-size:12px;color:#d7e4cb}
+.farm-placement button{background:#e9d0a0;color:#392e24;border:1px solid #aa8356;border-radius:4px;padding:7px;white-space:nowrap;cursor:pointer}
+.farm-tabs{display:flex;flex-wrap:wrap;gap:2px;padding:6px 0 10px;border-bottom:1px solid #b49b6c;margin-bottom:10px}
+.farm-tabs button{margin:1px!important;font-size:13px!important}
+.farm-card{border:1px solid #c5ab7d;background:#fae8c6;border-radius:7px;padding:11px;margin:6px 0;box-shadow:0 1px 0 #bca17430;overflow:hidden}
+.farm-card strong{font-size:16px;color:#473a2b}
+.farm-card p{font-size:13px;line-height:1.4;margin:5px 0 7px;color:#66533c}
+.farm-card progress{display:block;width:100%;height:10px;accent-color:#608a53;margin:6px 0}
+.farm-card button{font-size:13px!important;max-width:100%;white-space:normal;text-align:left}
+.seed-card .seed-icon{width:42px;height:48px;object-fit:contain;image-rendering:pixelated;float:right;margin:0 4px 4px 10px}
+.seed-card small{display:block;color:#8f694a;font-size:12px;margin:4px}
+@media(max-width:600px){.farm-open{left:7px;font-size:10px;padding:5px}.farm-placement{width:70%;font-size:12px;top:5px;padding:5px}.farm-placement small{font-size:10px}.farm-placement button{font-size:10px;padding:4px}}

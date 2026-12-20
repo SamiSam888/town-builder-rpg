@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import './style.css';
+import {CROPS,ITEMS,SEASONS,seedFor,cropReady,cropFrame,growCrop,initExpansion,nightAnimals,irrigated,buildingAt,chooseFish} from './farm-system.js';
+import {farmMethods} from './farm-ui.js';
 
 /*! Pixelarticons 1.8.1 by Gerrit Halfmann, SVG paths for mine UI
  * https://github.com/halfmage/pixelarticons
@@ -133,7 +135,7 @@ function showTitleScreen(){
       resolve({mode,profile});
     };
     const home=()=>{
-      const card=shell('THE LANTERN ROAD','HEARTHWOOD','Restore a quiet riverside town, grow a living farm, and uncover what the flood left behind.');
+      const card=shell('A RIVERSIDE HOMESTEAD','HEARTHWOOD','Grow a living farm, build your own homestead, and discover the world beyond your fields.');
       const menu=titleElement('div','title-menu');
       menu.append(
         action('Continue',()=>launch('continue'),'primary'),
@@ -245,7 +247,7 @@ class WorldScene extends Phaser.Scene {
     this.initFarm();this.sound.volume=this.settings.masterVolume;
     this.makeTreeTextures();
     this.makeNatureTextures();
-    this.makeCharacterAssets();this.makeRoots();
+    this.makeCharacterAssets();this.makeRoots();this.createCropArt();
     this.makeCharacterAnimations();
     this.doorTargets=[];
     this.drawWorld();this.restoreShop();if(this.story.shed)this.buildShed();
@@ -310,7 +312,7 @@ class WorldScene extends Phaser.Scene {
 
     this.streamChunks();
     this.createMinimap();
-    this.createFarmUI();this.initJournal();
+    this.createFarmUI();this.initJournal();this.initFarmExpansion();
     this.createHome();
     this.createShippingBox();
     this.createEarningsReport();
@@ -354,10 +356,10 @@ class WorldScene extends Phaser.Scene {
     const pages=[
       'You must be '+this.character.name+'! I’m Mara. I run the little shop down the road. Welcome to your farm.',
       'Before the flood, this road was lined with produce carts. Now most families are scraping by. Some weeks my shelves are nearly bare.',
-      'People say the river washed the goodness out of these fields. I’m glad someone’s here to give them a chance. Take a few days to settle in.',
+      'This land is yours to shape. Start with a little garden, then build storage, workshops, a henhouse or a barn as you earn your way.',
       'See that box beside the house? Put your harvest there. I’ll collect it overnight and pay you in the morning.',
-      'I packed 20 radish seeds for you. Let’s start with just one. I’ll leave the hoe in your hands.',
-      'Click the grass beside the path to till it. Plant a seed there, then water it. You can check your journal anytime with J.'
+      'I packed 20 radish seeds for you. Let’s start with just one. I’ll leave the hoe in your hands. Visit your farm ledger for optional milestones and rewards.',
+      'Click the grass beside the path to till it. Plant a seed there, then water it. Press B for your farm, C to craft, or J for your journal.'
     ];
     let page=0,done=false;
     const stop=()=>{
@@ -496,12 +498,12 @@ class WorldScene extends Phaser.Scene {
     const day=document.createElement('p');day.textContent='Day '+report.day+' earnings';this.reportBody.append(day);
     for(const item of report.items){
       const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #806749;font-size:11px;';
-      const img=document.createElement('img');img.src=this.itemIcons[item.id];img.style.cssText='width:32px;height:32px;image-rendering:pixelated;object-fit:contain;';
+      const img=document.createElement('img');img.src=item.id===4?this.radishSeedIcon:(this.itemIcons[item.id]||this.itemIcons[4]);img.style.cssText='width:32px;height:32px;image-rendering:pixelated;object-fit:contain;';
       const name=document.createElement('span');name.textContent=item.name+' x'+item.qty;name.style.flex='1';const amount=document.createElement('span');amount.textContent=item.qty*item.price+' G';row.append(img,name,amount);this.reportBody.append(row);
     }
     if(!report.items.length){const empty=document.createElement('p');empty.textContent='No items shipped.';this.reportBody.append(empty);}
     const total=document.createElement('p');total.textContent='TOTAL: '+report.total+' G';total.style.cssText='font-weight:bold;font-size:16px;';this.reportBody.append(total);
-    if(this.day===6&&this.firstChapter()==='invited')this.reportBody.prepend(titleElement('p','','A note from Mara · “Can you visit my shop? I have an idea for the farm.” Open Journal (J) for directions.'));
+    if(this.day===6&&this.firstChapter()==='invited')this.reportBody.prepend(titleElement('p','','Mara has an optional town request. Find it under Journal › Town story.'));
     this.reportPanel.style.display='flex';
   }
   openShipping(){
@@ -647,6 +649,7 @@ class WorldScene extends Phaser.Scene {
     });
   }
   furnishTownRoom(room,rect,block,label){
+    if(room.startsWith('FARM ')){this.furnishFarmRoom(room,rect,block,label);return;}
     const rooms={
       'OLD GENERAL STORE':['Mara',0xe6b18c,['Welcome to Hearthwood. The shelves are nearly empty these days.','If the town grows again, perhaps I can reopen the shop.']],
       'COMMUNITY HALL':['Elias',0xaabed2,['This hall used to be full of people.','Those empty lots could become homes and businesses again.']],
@@ -1215,11 +1218,11 @@ class WorldScene extends Phaser.Scene {
     const q=this.requestFor(name);if(!q)return false;
     return Object.entries(q.need).every(([key,n])=>key==='friendship'
       ?Object.values(this.story.friends).filter(value=>value>=2).length>=n
-      :(this.bag[key]||0)>=n);
+      :(key==='fish'?this.totalFish():(this.bag[key]||0))>=n);
   }
   completeRequest(name){
     const q=this.requestFor(name);if(!q||this.story.requests[name]||!this.requestReady(name))return false;
-    for(const [key,n] of Object.entries(q.need))if(key!=='friendship')this.bag[key]-=n;
+    for(const [key,n] of Object.entries(q.need))if(key!=='friendship'){if(key==='fish')this.consumeFish(n);else this.bag[key]-=n;}
     const bonus=this.perk('Friendship')==='Good Neighbor'?Math.ceil(q.reward*.25):0;
     this.money+=q.reward+bonus;this.story.requests[name]=this.day;delete this.story.activeRequests[name];
     this.story.friends[name]=(this.story.friends[name]||0)+2;
@@ -1231,7 +1234,7 @@ class WorldScene extends Phaser.Scene {
     const host=document.getElementById('game'),button=document.createElement('button'),d=document.createElement('dialog');
     this.book=d;
     this.journalButton=button;
-    button.textContent=this.firstChapter()==='invited'?'! Mara · Journal · J':'Journal · J';
+    button.textContent='Journal · J';
     button.style.cssText='position:absolute;left:12px;top:48%;z-index:12;background:#354a38;color:#fff1c9;border:2px solid #d3ab70;padding:8px;cursor:pointer';
     d.style.cssText='width:min(490px,82vw);max-height:74vh;background:#fff0cd;color:#402c22;border:5px solid #815635;border-radius:10px;font:15px/1.5 system-ui;padding:18px';
     host.append(button,d);
@@ -1419,7 +1422,7 @@ class WorldScene extends Phaser.Scene {
     for(let i=0;i<length;i++)for(let j=-Math.floor(width/2);j<=Math.floor(width/2);j++){
       if(!i&&!j)continue;
       const a=x+(side?sign*i:j),b=y+(side?j:sign*i),key=a+','+b;
-      if(this.terrain(a,b)!=='farm'||this.resources.has(key)||this.story.tiles[key]||
+      if(this.terrain(a,b)!=='farm'||this.resources.has(key)||this.story.tiles[key]||this.story.farm.objects[key]||buildingAt(this.story.farm,a,b)||
          (a>=45&&a<=52&&b>=28&&b<=33)||this.inShed(a,b))continue;
       const p=this.plots.get(key);
       if(tool===2&&!p)this.plots.set(key,{wet:false,crop:false,age:0});
@@ -1435,9 +1438,10 @@ class WorldScene extends Phaser.Scene {
     const pos=this.story.shed;
     return pos&&Math.abs(pos[0]-x)<=2&&y>=pos[1]-4&&y<pos[1];
   }
-  journal(page='Story',note='',person=null){
+  journal(page='Farm',note='',person=null){
     const d=this.book,s=this.story,b=this.bag,room=this.insideHome?this.currentRoom:'';
     if(this.pendingReport||this.sleeping||this.inventoryPanel.style.display==='block')return;
+    this.cancelFarmPlacement();
     d.classList.toggle('conversation',page==='Talk');
     d.setAttribute('aria-label',page==='Talk'?'Conversation with '+person[0]:'Journal');
     if(!d.open){d.showModal();this.input.keyboard.enabled=false;this.input.enabled=false;}
@@ -1465,8 +1469,8 @@ class WorldScene extends Phaser.Scene {
     const season=['Spring','Summer','Autumn','Winter'][this.season()];
     btn('Close ×',()=>d.close()).style.float='right';
     line(season+' '+((this.day-1)%28+1)+' · '+this.weather()+' · '+this.money+' G','strong');
-    if(page!=='Story')line(['wood','stone','copper','crystal','torch','fish'].map(k=>(b[k]||0)+' '+k).join(' · ')+' · '+this.energy+' energy');
-    if(page!=='Story')line(this.metals().map(k=>k+' '+b[k]).join(' · '),'div');
+    if(page!=='Story')line(['wood','stone','copper'].map(k=>(b[k]||0)+' '+k).join(' · ')+' · '+this.energy+' energy');
+    if(['Craft','Mines'].includes(page))line(this.metals().map(k=>k+' '+b[k]).join(' · '),'div');
     if(page==='Battle'){
       const f=this.fight,heavy=(f.round+f.tier)%3===1;
       markMineControl(line(f.name+' · '+f.hp+' HP','h2'),'heart');
@@ -1477,19 +1481,18 @@ class WorldScene extends Phaser.Scene {
       btn('Retreat',()=>{this.fight=null;d.close();});
       return;
     }
-    const tabs=['Story','Skills','Craft','Mines','Fish','Market','Calendar','People'];
-    if(page==='Story'&&!s.style&&!s.cottagePlan&&!this.showAllPages){
-      btn('People',()=>this.journal('People'));
-      btn('All pages',()=>{this.showAllPages=true;this.journal();});
-    }else for(const tab of tabs)btn(tab,()=>this.journal(tab),page===tab);
+    const tabs=['Farm','Build','Craft','Market','Ranch','Fish','Mines','Skills','Calendar','People','Story'];
+    const nav=line('','div');nav.className='farm-tabs';
+    for(const tab of tabs)nav.append(btn(tab==='Story'?'Town story':tab,()=>this.journal(tab),page===tab));
     if(note)line(note,'h3');
+    if(this.renderFarmPage(page,line,btn,finish))return;
     if(page==='Story'){
       const planned=s.style||s.cottagePlan;
       line(planned?'The lantern road':this.firstChapter()==='invited'?'Chapter 1 · A note from Mara':s.soilTrial?'Chapter 1 · Proof in the soil':'Chapter 1 · Settling in','h2');
       line(!planned?this.settlingTip():!s.style?'Restore the old carpentry shack so Jun can return and help build a new store. Gather 10 wood and 6 stone and choose a finish.':
         !s.met?'Find Jun at the restored cottage in southwest town (132, 96), south of the old store. Speak to her before 18:00.':
         !s.beacon?'Jun found the old ferry bell. Craft a torch, reach mine floor 3 and bring 1 crystal and 1 torch to Elias in the Community Hall, the mayor’s office (155, 78).':
-        !s.shed?'The ferry lantern shines again. Build a shed from Craft while standing on clear farmland.':
+        !s.shed&&!s.farm.buildings.some(b=>b.type==='shed'&&b.ready<=this.day)?'The ferry lantern shines again. Build a workshop shed from Blueprints.':
         this.renown()<3?'The road is open. Help three residents so Elias can charter a weekly river market.':
         !s.charter?'Three neighbors support the plan. Meet Elias in the mayor’s office to sign the market charter.':
         this.renown()<6?'The river market is open. Finish the remaining town requests to restore Hearthwood’s reputation.':
@@ -1520,6 +1523,7 @@ class WorldScene extends Phaser.Scene {
     if(page==='Craft'){
       line('Crafting workshop','h2');
       line('Gather materials, then select a recipe. Counts show owned / required. Crafted supplies appear in your inventory; equipment upgrades apply immediately.');
+      this.renderFarmCraft(line,btn,recipe,finish);
       const next=this.metals()[s.rank];
       line('Tools · '+(this.metals()[s.rank-1]||'Starter')+' · '+['1×1','1×3','3×2','3×3','5×3','5×5'][s.rank]+' hoe and watering area','h3');
       if(next)recipe('Forge '+next+' tool set',{[next]:[4,5,6,7,8][s.rank],wood:4,stone:5},()=>{
@@ -1542,25 +1546,14 @@ class WorldScene extends Phaser.Scene {
         delete s.tiles[pos];this.paintDecor(pos);finish('Returned materials.');
       });
       else if(indoor?(x*32>=-1210&&x*32<=-822&&y*32>=-1070&&y*32<=-930):
-        !room&&this.terrain(x,y)==='farm'&&!this.plots.has(id)&&!this.resources.has(id)&&!this.inShed(x,y)&&!(x>=45&&x<=52&&y>=28&&y<=33)){
+        !room&&this.terrain(x,y)==='farm'&&!this.plots.has(id)&&!this.resources.has(id)&&!this.story.farm.objects[id]&&!buildingAt(this.story.farm,x,y)&&!this.inShed(x,y)&&!(x>=45&&x<=52&&y>=28&&y<=33)){
         for(const [type,cost] of Object.entries(costs)){
           if(indoor&&['Torch','Hay bale','Scarecrow'].includes(type))continue;
           recipe('Place '+type,cost,()=>{s.tiles[pos]=type;this.paintDecor(pos,type);if(this.perk('Crafting')==='Artisan')this.money+=8;});
         }
       }else line('Find clear farm soil or move toward the middle of your house, studio or shed.');
-      if(!s.met){if(s.style||s.cottagePlan)line('Meet Jun to unlock construction.');}
-      else{
-        if(!s.shed&&!this.insideHome){
-          let clear=true;
-          for(let i=x-2;i<=x+2;i++)for(let j=y-4;j<=y;j++){
-            const key=i+','+j;
-            if(this.terrain(i,j)!=='farm'||this.resources.has(key)||this.plots.has(key)||s.tiles[key]||Math.hypot(i-48,j-30)<6||Math.hypot(i-52,j-35)<3)clear=false;
-          }
-          if(clear)recipe('Build shed north of you',{wood:15,stone:6,copper:2},()=>{s.shed=[x,y];this.buildShed();});
-          else line('Shed needs five clear tiles across and four north, away from home and spawn.');
-        }
-        if(!s.wing)recipe('House expansion I · north studio',{wood:20,stone:12,copper:4},()=>s.wing=true);
-      }
+      if(!s.wing)recipe('House expansion I · north studio',{wood:20,stone:12,copper:4},()=>s.wing=true);
+      if(s.shed)line('Your original shed is still available. New workshop sheds are in Blueprints.');
       if(room==='SHED')for(const key of ['wood','stone',...this.metals(),'crystal']){
         line(key+' in storage · '+(s.storage[key]||0),'div');
         btn('Store all',()=>{s.storage[key]=(s.storage[key]||0)+b[key];b[key]=0;finish('Stored.');},!b[key]);
@@ -1615,12 +1608,13 @@ class WorldScene extends Phaser.Scene {
         const x=Math.floor(this.player.x/32)+i,y=Math.floor(this.player.y/32)+j;
         if(x>=0&&y>=0&&x<192&&y<112&&this.terrain(x,y)==='water')near=true;
       }
-      if(!s.rod)line('Make a willow rod in Craft.');
+      const pond=this.isFarmPondNear();near=near||pond;
+      if(!s.rod)line('Make a willow rod in Craft (3 wood).');
       else if(!near||this.insideHome)line('Stand within two tiles of water outdoors.');
       else{
         const cost=Math.max(1,3-this.level('Fishing'));
-        const half=this.perk('Fishing')==='Stillwater'?18:12;
-        line('Reel in while the float crosses the green band. Misses cost no energy.');
+        const half=(this.perk('Fishing')==='Stillwater'?18:12)+(b.bait>0?5:0);
+        line((pond?'Homestead pond':'River bank')+' · Reel in while the float crosses the green band. Misses cost no energy. '+(b.bait?'Bait widens the catch zone and is used on a successful catch.':'Craft bait to widen the catch zone.'));
         const strip=line('','div');strip.style.cssText='height:18px;background:linear-gradient(90deg,#537f90 '+(50-half)+'%,#88c653 '+(50-half)+'% '+(50+half)+'%,#537f90 '+(50+half)+'%);overflow:hidden';
         const float=document.createElement('div');float.style.cssText='height:18px;width:6px;background:#fff0ae';strip.append(float);
         const start=performance.now();
@@ -1629,22 +1623,19 @@ class WorldScene extends Phaser.Scene {
         btn('Reel in · '+cost+' energy',()=>{
           if(Math.abs(at()-50)>half){this.playEffect('miss');return finish('The fish slipped away.');}
           this.playEffect('fish');
-          this.energy-=cost;b.fish+=(this.weather()==='Rain'?2:1)+(this.perk('Fishing')==='Angler'?1:0);this.gain('Fishing');finish('Catch landed! Sell it at Market.');
+          const species=chooseFish(this.season(),this.weather(),Math.random(),pond),qty=(this.weather()==='Rain'?2:1)+(this.perk('Fishing')==='Angler'?1:0);
+          this.energy-=cost;b[species]=(b[species]||0)+qty;if(b.bait)b.bait--;
+          this.story.farm.stats.fish+=qty;this.gain('Fishing');finish('Landed '+qty+' '+(ITEMS[species]?.name||'river fish')+'! Ship your catch.');
         },this.energy<cost);
       }
     }
     if(page==='Market'){
-      line('Mara’s seed delivery','h2');
-      line('Choose the variety planted by the seed slot. Carrots and turnips use their own packets. Water for three days. Sell extra produce here.'+(s.charter?' Charter prices are active: seeds cost less and produce sells for more.':''));
-      for(const [key,price] of Object.entries({radish:3,carrot:6,turnip:8})){
-        const seed=key==='radish'?'seeds':key+'Seed';
-        const cost=s.charter?Math.max(1,Math.floor(price*.8)):price;
-        for(const qty of [1,5,10])btn('Buy '+qty+' '+key+' seeds · '+cost*qty+' G',()=>{if(this.money<cost*qty)return;this.playEffect('coin');this.money-=cost*qty;b[seed]+=qty;finish('Packets delivered.');},this.money<cost*qty);
-        btn(key+' × '+b[seed]+(s.seed===key?' ✓':' • select'),()=>{s.seed=key;finish('Selected '+key);},s.seed===key);line('','div');
-      }
-      for(const [key,price] of Object.entries({carrot:21,turnip:26,fish:16,crystal:30,copper:7,iron:16,silver:32,cobalt:55,adamantite:95})){
-        const value=Math.floor(price*(s.charter?1.15:1))*b[key];
-        btn('Sell '+b[key]+' '+key+' · '+value+' G',()=>{this.playEffect('coin');this.money+=value;b[key]=0;finish('Sold.');},!b[key]);
+      this.renderSeedMarket(line,btn,finish);
+      line('Sell goods immediately','h3');
+      for(const item of Object.values(this.sellItems)){
+        const key=item.key,qty=b[key]||0;if(!qty||key.endsWith('Seed')||key==='seeds')continue;
+        const value=Math.floor(item.price*(s.charter?1.15:1))*qty;
+        btn('Sell '+qty+' '+item.name+' · '+value+' G',()=>{if((b[key]||0)!==qty)return;this.playEffect('coin');this.money+=value;b[key]=0;finish('Sold.','Market');});
       }
     }
     if(page==='Calendar'){
@@ -1654,7 +1645,7 @@ class WorldScene extends Phaser.Scene {
         const day=this.day-(this.day-1)%28+i,cell=line(i+' '+this.weather(day),'div');
         cell.style.cssText='word-spacing:60px;text-align:center;padding:6px 0;background:'+(day===this.day?'#eab563':'#ead9b4');grid.append(cell);
       }
-      line('Rain waters crops and doubles catches. Snow insulates crops but they still need water.');
+      line('Rain waters crops and doubles catches. Seasonal crops become dormant in unsuitable weather; plant year-round roots or winter crops to keep the farm productive.');
     }
     if(page==='People'){
       line('Town renown · '+this.renown()+'/6'+(s.charter?' · River market chartered':''),'h2');
@@ -1708,7 +1699,7 @@ class WorldScene extends Phaser.Scene {
     if(this.level('Farming')>1||this.story.xp.Farming)return 'Drag your harvest into the shipping box near home. You’ll get paid after sleeping.';
     if(!plots.length)return 'Try the hoe on a clear patch of grass near home. One tile is enough.';
     if(!plots.some(p=>p.crop))return 'Select your seeds and plant one in the soil you tilled.';
-    if(plots.some(p=>p.crop&&p.age>=3))return 'Click a ripe crop to harvest it.';
+    if(plots.some(cropReady))return 'Click a ripe crop to harvest it.';
     if(plots.some(p=>p.crop&&!p.wet))return 'Use your watering can on the planted soil. Dark soil is watered.';
     return 'Your plants are watered. Explore at your own pace, then sleep in your bed at home.';
   }
@@ -1806,17 +1797,18 @@ class WorldScene extends Phaser.Scene {
     }
   }
   saleFor(id){
-    if(id===4)return this.sellItems[{radish:4,carrot:11,turnip:12}[this.story.seed]];
+    if(id===4)return Object.values(this.sellItems).find(i=>i.key===this.seedKey());
     return this.sellItems[id];
   }
-  seedKey(){return this.story.seed==='radish'?'seeds':this.story.seed+'Seed';}
+  seedKey(){return seedFor(this.story.seed);}
   harvest(p){
     this.playEffect('harvest');const kind=p.kind||'radish';
-    if(kind==='carrot'&&p.crop&&p.age>=3&&this.firstChapter()==='growing')this.story.soilTrial.count++;
-    this.bag[kind]+=1+Math.min(2,Math.floor(this.level('Farming')/3))+(this.perk('Farming')==='Harvest Moon'?1:0);
+    if(kind==='carrot'&&cropReady(p)&&this.firstChapter()==='growing')this.story.soilTrial.count++;
+    const yieldCount=1+Math.min(2,Math.floor(this.level('Farming')/3))+(this.perk('Farming')==='Harvest Moon'?1:0)+(p.fertilized?1:0);
+    this.bag[kind]=(this.bag[kind]||0)+yieldCount;this.story.farm.stats.harvest+=yieldCount;
     if(kind==='radish')this.bag.seeds++;
-    if(this.perk('Farming')==='Seedkeeper')this.bag[kind==='radish'?'seeds':kind+'Seed']++;
-    this.gain('Farming');p.crop=false;p.age=0;
+    if(this.perk('Farming')==='Seedkeeper')this.bag[seedFor(kind)]++;
+    this.gain('Farming');const c=CROPS[kind];p.crop=!!c?.regrow;p.age=p.crop?c.days-c.regrow:0;p.fertilized=false;
     return kind;
   }
   initFarm(){
@@ -1829,15 +1821,18 @@ class WorldScene extends Phaser.Scene {
     this.story.perks=this.story.perks||{};this.story.requests=this.story.requests||{};this.story.friends=this.story.friends||{};this.story.xp=this.story.xp||{};this.story.mineFinds=this.story.mineFinds||{};
     this.story.activeRequests=this.story.activeRequests||{};
     this.story.talk=this.story.talk||{};this.story.gifts=this.story.gifts||{};
+    this.story.farm=initExpansion(this.story.farm);if(!CROPS[this.story.seed])this.story.seed='radish';
     this.damage=new Map(save.damage||[]);this.removed=new Set(save.removed||[]);this.plots=new Map(save.plots||[]);
-    this.money=Math.max(0,Number(save.money)||0);this.sellItems={4:{key:'seeds',name:'Radish seeds',price:3},6:{key:'wood',name:'Wood',price:2},7:{key:'stone',name:'Stone',price:3},8:{key:'radish',name:'Radish',price:15},
+    this.money=Object.keys(save).length?Math.max(0,Number(save.money)||0):100;this.sellItems={4:{key:'seeds',name:'Radish seeds',price:3},6:{key:'wood',name:'Wood',price:2},7:{key:'stone',name:'Stone',price:3},8:{key:'radish',name:'Radish',price:15},
       9:{key:'carrot',name:'Carrot',price:21},10:{key:'turnip',name:'Turnip',price:26},
-      11:{key:'carrotSeed',name:'Carrot seeds',price:6},12:{key:'turnipSeed',name:'Turnip seeds',price:8},...Object.fromEntries(this.extraItems().map((key,i)=>[13+i,{key,name:key[0].toUpperCase()+key.slice(1),price:[3,16,30,7,16,32,55,95][i]}]))};
-    this.shipped=Object.fromEntries(Object.values(this.sellItems).map(item=>[item.key,Math.max(0,Number(save.shipped?.[item.key])||0)]));this.pendingReport=save.pendingReport||null;this.bag={iron:0,silver:0,cobalt:0,adamantite:0,fish:0,copper:0,crystal:0,torch:0,carrot:0,turnip:0,carrotSeed:0,turnipSeed:0,seeds:20,wood:0,stone:0,radish:0,...save.bag};this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)&&save.inventoryLayout.length===36?save.inventoryLayout:[0,1,2,3,4,null,6,7,8,...Array(27).fill(null)];
+      11:{key:'carrotSeed',name:'Carrot seeds',price:6},12:{key:'turnipSeed',name:'Turnip seeds',price:8},...Object.fromEntries(this.extraItems().map((key,i)=>[13+i,{key,name:ITEMS[key]?.name||key[0].toUpperCase()+key.slice(1),price:ITEMS[key]?.price??[3,16,30,7,16,32,55,95][i]}]))};
+    for(const [i,[key,c]] of Object.entries(Object.entries(CROPS).slice(3)))this.sellItems[100+Number(i)]={key:seedFor(key),name:c.name+' seeds',price:c.cost};
+    this.shipped=Object.fromEntries(Object.values(this.sellItems).map(item=>[item.key,Math.max(0,Number(save.shipped?.[item.key])||0)]));this.pendingReport=save.pendingReport||null;this.bag={iron:0,silver:0,cobalt:0,adamantite:0,fish:0,copper:0,crystal:0,torch:0,carrot:0,turnip:0,carrotSeed:0,turnipSeed:0,seeds:20,wood:0,stone:0,radish:0,...save.bag};for(const key of Object.keys(ITEMS))this.bag[key]=Math.max(0,Number(this.bag[key])||0);for(const kind of Object.keys(CROPS))this.bag[seedFor(kind)]=Math.max(0,Number(this.bag[seedFor(kind)])||0);
+    this.day=save.day||1;this.dayMinute=Number.isFinite(save.dayMinute)?Phaser.Math.Clamp(save.dayMinute,0,1439):360;this.energy=save.energy??100;this.selected=0;this.sitting=false;this.inventoryLayout=Array.isArray(save.inventoryLayout)?save.inventoryLayout.slice(0,63):[0,1,2,3,4,null,6,7,8];while(this.inventoryLayout.length<63)this.inventoryLayout.push(null);
     this.syncInventoryLayout();
     this.tools=[['🪓','Axe'],['⛏','Pickaxe'],['⚒','Hoe'],['💧','Watering can'],['🌱','Radish seeds'],['','Empty']];
   }
-  extraItems(){return ['torch','fish','crystal','copper','iron','silver','cobalt','adamantite'];}
+  extraItems(){return ['torch','fish','crystal','copper','iron','silver','cobalt','adamantite',...Object.keys(ITEMS)];}
   syncInventoryLayout(){
     const counts={4:this.bag[this.seedKey()],6:this.bag.wood,7:this.bag.stone,8:this.bag.radish,9:this.bag.carrot,10:this.bag.turnip,...Object.fromEntries(this.extraItems().map((key,i)=>[13+i,this.bag[key]]))};
     const seen=new Set();
@@ -1857,15 +1852,18 @@ class WorldScene extends Phaser.Scene {
     document.body.append(tooltip);
     for(const key of ['carrot-3','turnip-3','carrot-1','turnip-1'])
       this.itemIcons.push(this.textures.get(key).getSourceImage().toDataURL());
-    this.itemNames.push('Carrot seeds','Turnip seeds',...this.extraItems().map(key=>key[0].toUpperCase()+key.slice(1)));
+    this.radishSeedIcon=this.itemIcons[4];
+    this.itemNames.push('Carrot seeds','Turnip seeds',...this.extraItems().map(key=>ITEMS[key]?.name||key[0].toUpperCase()+key.slice(1)));
     const colors=['#e7a34a','#69a5c5','#bca5ec','#bc784f','#b7b9ba','#e0e5ef','#477cbf','#a75868'];
     for(const [i,key] of this.extraItems().entries()){
+      if(ITEMS[key]){this.itemIcons.push(this.farmIcon(key));continue;}
       const cv=document.createElement('canvas');cv.width=cv.height=24;const g=cv.getContext('2d');
       g.fillStyle='#352e2a';g.fillRect(5,7,14,12);g.fillStyle=colors[i];g.fillRect(6,6,12,12);g.fillStyle='#ffffff88';g.fillRect(7,7,7,3);
       if(key==='torch'){g.clearRect(0,0,24,24);g.fillStyle='#86532e';g.fillRect(10,9,4,13);g.fillStyle='#f28c38';g.fillRect(7,3,10,9);g.fillStyle='#ffe8a0';g.fillRect(10,4,4,6);}
       if(key==='fish'){g.clearRect(0,0,24,24);g.fillStyle=colors[i];g.fillRect(4,8,13,8);g.fillRect(17,6,4,12);g.fillStyle='#26343b';g.fillRect(6,10,2,2);}
       this.itemIcons.push(cv.toDataURL());
     }
+    for(const [i,[key]] of Object.entries(Object.entries(CROPS).slice(3)))this.itemIcons[100+Number(i)]=this.farmIcon(key);
     const descriptions=['Chop trees for wood.','Break rocks for stone.','Till soil for planting.','Water tilled soil and crops.','Plant in empty tilled soil.','','Material gathered from trees.','Material gathered from rocks.','A harvested crop.','A sweet orange root.','A purple-topped root.'];
     const hideTip=()=>{tooltip.style.display='none';};
     const showTip=(el,e)=>{
@@ -1912,12 +1910,14 @@ class WorldScene extends Phaser.Scene {
     const inv=document.createElement('div');inv.style.cssText='position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:10;background:#c8b99d;border:4px solid #554735;box-shadow:0 8px 40px #0009;padding:14px;color:#382e24;font:bold 14px Silkscreen, monospace;display:none;width:min(430px,85%);box-sizing:border-box;';
     const title=document.createElement('div');title.textContent='Inventory · E / Esc to close';title.style.marginBottom='10px';inv.append(title);
     const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(9,1fr);gap:3px;';
-    this.bagSlots=Array.from({length:27},(_,i)=>{const el=slot(i,false);grid.append(el);return el;});inv.append(grid);
+    grid.style.maxHeight='min(270px,36vh)';grid.style.overflowY='auto';
+    this.bagSlots=Array.from({length:54},(_,i)=>{const el=slot(i,false);grid.append(el);return el;});inv.append(grid);
     const label=document.createElement('div');label.textContent='Hotbar';label.style.margin='12px 0 5px';inv.append(label);
     const row=document.createElement('div');row.style.cssText=grid.style.cssText;this.inventoryHot=Array.from({length:9},(_,i)=>{const el=slot(i,true);row.append(el);return el;});inv.append(row);host.append(inv);this.inventoryPanel=inv;
-    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(inv.style.display==='none'){hideTip();if(this.shippingPanel)this.shippingPanel.style.display='none';}});
+    this.input.keyboard.on('keydown',e=>{if(e.repeat)return;if(/^[1-9]$/.test(e.key)){this.selected=Number(e.key)-1;this.refreshFarmUI();}if(['e','i'].includes(e.key.toLowerCase())){this.cancelFarmPlacement();inv.style.display=inv.style.display==='none'?'block':'none';}if(e.key==='Escape')inv.style.display='none';if(inv.style.display==='none'){hideTip();if(this.shippingPanel)this.shippingPanel.style.display='none';}});
     this.input.keyboard.on('keydown-SPACE',event=>{
       const p=this.nearestResident;
+      if(this.insideHome&&this.currentRoom.startsWith('FARM ')){if(!event.repeat){this.activeFarmBuilding=Number(this.currentRoom.split(' ')[1]);this.journal('Building');}return;}
       if(this.insideHome&&p&&this.nearResident(p)){
         if(!event.repeat)this.talkToNPC(p.who,p.words);
         return;
@@ -1935,7 +1935,8 @@ class WorldScene extends Phaser.Scene {
   }
   refreshFarmUI(){
     this.syncInventoryLayout();
-    this.itemNames[4]=this.story.seed+' seeds';
+    this.itemNames[4]=CROPS[this.story.seed].name+' seeds';
+    this.itemIcons[4]=this.story.seed==='radish'?this.radishSeedIcon:this.farmIcon(this.story.seed);
     const counts=[null,null,null,null,this.bag[this.seedKey()],null,this.bag.wood,this.bag.stone,this.bag.radish,this.bag.carrot,this.bag.turnip,null,null,...this.extraItems().map(key=>this.bag[key])];
     for(const group of [this.slots,this.inventoryHot,this.bagSlots])group.forEach(b=>{
       const index=Number(b.dataset.inventorySlot),id=this.inventoryLayout[index];
@@ -1943,10 +1944,10 @@ class WorldScene extends Phaser.Scene {
       b.setAttribute('aria-label',id==null?'Empty':this.itemNames[id]);b.count.textContent=id==null?'':counts[id]??'';
       b.style.borderColor=index===this.selected?'#fff4cd':'#81745e';b.style.background=index===this.selected?'#c9b88c':'#a6987f';
     });
-    if(this.journalButton)this.journalButton.textContent=this.firstChapter()==='invited'?'! Mara · Journal · J':'Journal · J';
+    if(this.journalButton)this.journalButton.textContent='Journal · J';
     this.moneyLabel.textContent='G '+this.money;
     this.energyText.textContent=this.energy+' / 100';this.energyFill.style.height=Math.max(0,this.energy)+'%';this.energyFill.style.background=this.energy<20?'#d46b4c':this.energy<45?'#d4b65c':'#82b85b';
-    this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · Sleep at home';
+    this.farmStatus.textContent=this.character.name+' · Day '+this.day+' · '+(this.itemNames[this.inventoryLayout[this.selected]]||'Empty')+' · E: Inventory · B: Farm';
     if(this.story.firstPlant&&!this.insideHome){
       const plots=[...this.plots.values()];
       if(plots.some(p=>p.crop&&p.wet)||this.story.xp.Farming){
@@ -1967,9 +1968,10 @@ class WorldScene extends Phaser.Scene {
     g.clear();const px=x*32,py=y*32;
     g.fillStyle(p.wet?0x50382a:0x89603e);g.fillRoundedRect(px+1,py+1,30,30,3);
     g.fillStyle(p.wet?0x79523a:0xb08655);for(let i=0;i<3;i++)g.fillRect(px+4,py+6+i*8,24,2);
+    if(p.fertilized){g.fillStyle(0xc7ac60);for(let i=0;i<5;i++)g.fillRect(px+5+(i*13)%23,py+5+(i*9)%23,2,2);}
     let crop=g.cropSprite;
     if(p.crop){
-      const key=(p.kind==='turnip'||p.kind==='carrot'?p.kind:'radish')+'-'+p.age;
+      const key=(CROPS[p.kind]?p.kind:'radish')+'-'+cropFrame(p);
       if(!crop||!crop.scene){
         crop=this.add.image(px+16,py+32,key).setOrigin(.5,1).setScale(2).setDepth(-79);
         g.cropSprite=crop;
@@ -2002,24 +2004,32 @@ class WorldScene extends Phaser.Scene {
   useTool(pointer,worldOverride){
     if(this.pendingReport||this.insideHome||this.shippingPanel?.style.display==='block')return;
     const w=worldOverride||this.cameras.main.getWorldPoint(pointer.x,pointer.y);
+    if(this.useFarmAt(w))return;
+    if(this.story.rod&&this.terrain(Math.floor(w.x/32),Math.floor(w.y/32))==='water'&&Math.hypot(w.x-this.player.x,w.y-(this.player.y+18))<110){this.journal('Fish');return;}
     if(!worldOverride){const target=this.interactionAt(w);if(target){if(target.shipping)this.openShipping();else if(target.building)this.enterHome(target.label);return;}}
     const {x,y,key,r,hitX,hitY}=this.targetAt(w);
     if(Phaser.Math.Distance.Between(this.player.x,this.player.y+18,hitX,hitY)>80)return this.notice('Move closer.');
     if(this.time.now<(this.toolReady||0))return;this.toolReady=this.time.now+420;
     const p=this.plots.get(key),tool=this.inventoryLayout[this.selected]??5;
-    if(p?.crop&&p.age>=3&&!r){
+    if(cropReady(p)&&!r){
       this.sitting=false;this.swingUntil=this.time.now+420;this.swingTool=5;this.picking=true;
       const dx=hitX-this.player.x,dy=hitY-this.player.y-18;this.facing=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
-      this.time.delayedCall(210,()=>{if(!p.crop||p.age<3)return;const kind=this.harvest(p);this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice(kind==='carrot'&&this.story.soilTrial&&!this.story.cottagePlan?'Carrots · '+this.story.soilTrial.count+'/20':'Harvested '+kind);this.floatReward(hitX,hitY,'+'+kind);});
+      this.time.delayedCall(210,()=>{if(!cropReady(p))return;const kind=this.harvest(p);this.drawPlot(x,y);this.saveFarm();this.refreshFarmUI();this.notice(kind==='carrot'&&this.story.soilTrial&&!this.story.cottagePlan?'Carrots · '+this.story.soilTrial.count+'/20':'Harvested '+kind);this.floatReward(hitX,hitY,'+'+kind);});
       return;
     }
-    this.picking=false;if(tool>=5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
+    this.picking=false;
+    if(this.extraItems()[tool-13]==='compost'){
+      if(!p||p.fertilized||!this.bag.compost)return this.notice('Choose unfertilized tilled soil.');
+      p.fertilized=true;this.bag.compost--;this.drawPlot(x,y);this.playEffect('plant');this.saveFarm();this.refreshFarmUI();return this.notice('Compost applied · +1 crop at harvest');
+    }
+    if(tool>=5)return;if(r&&((r.kind==='tree'&&tool!==0)||(r.kind==='rock'&&tool!==1)))return this.notice(r.kind==='tree'?'Use your axe.':'Use your pickaxe.');
     const cost=[2,2,1,1,0][tool];if(this.energy<cost)return this.notice('Too tired. Return home to rest.');
     if(!r){
       if(this.terrain(x,y)!=='farm')return this.notice('Choose a farm tile.');
       if(x>=45&&x<=51&&y>=28&&y<=32)return this.notice('Keep the farmhouse clear.');
-      if(this.inShed(x,y))return this.notice('Keep the shed clear.');if(this.story.tiles[key])return this.notice('Lift decoration in Craft.');if(tool===2&&p)return this.notice('Already tilled.');
+      if(this.inShed(x,y)||buildingAt(this.story.farm,x,y)||this.story.farm.objects[key])return this.notice('Keep construction clear.');if(this.story.tiles[key])return this.notice('Lift decoration in Craft.');if(tool===2&&p)return this.notice('Already tilled.');
       if(tool===3&&(!p||p.wet))return this.notice(p?'Already watered.':'Till the soil first.');
+      if(tool===4&&!CROPS[this.story.seed].seasons.includes(this.season()))return this.notice('This variety is out of season.');
       if(tool===4&&(!p||p.crop||!this.bag[this.seedKey()]))return this.notice(!this.bag[this.seedKey()]?'No seeds left.':'Choose empty tilled soil.');
       if(tool<2)return this.notice('Nothing to clear here.');
     }
@@ -2037,10 +2047,10 @@ class WorldScene extends Phaser.Scene {
       this.notice('+'+amount+' '+item+found);this.floatReward(hitX,hitY,'+'+amount+' '+item);
     }else if(this.terrain(x,y)!=='farm'){return this.notice('Choose a farm tile.');}
     else if(x>=45&&x<=51&&y>=28&&y<=32){return this.notice('Keep the farmhouse clear.');}
-    else if(tool===2){if(p)return this.notice('Already tilled.');this.plots.set(key,{wet:false,crop:false,age:0});this.notice('Soil tilled.');}
+    else if(tool===2){if(p)return this.notice('Already tilled.');this.plots.set(key,{wet:this.weather()==='Rain',crop:false,age:0});this.notice('Soil tilled.');}
     else if(tool===4){if(!p||p.crop)return this.notice('Choose empty tilled soil.');if(!this.bag[this.seedKey()])return this.notice('No seeds left.');this.bag[this.seedKey()]--;p.kind=this.story.seed;p.crop=true;p.age=0;this.notice(p.kind+' planted.');}
     else if(tool===3){if(!p)return this.notice('Till the soil first.');p.wet=true;this.notice('Watered.');}
-    else if(tool===5){if(!p?.crop||p.age<3)return this.notice('Not ready to harvest.');const kind=this.harvest(p);this.notice('Harvested '+kind);}
+    else if(tool===5){if(!cropReady(p))return this.notice('Not ready to harvest.');const kind=this.harvest(p);this.notice('Harvested '+kind);}
     else return this.notice('Nothing to clear here.');
     if(!r)this.energy-=cost;
     if(tool===2||tool===3)this.toolArea(x,y,tool);
@@ -2064,8 +2074,20 @@ class WorldScene extends Phaser.Scene {
     const items=Object.entries(this.sellItems).filter(([id,item])=>this.shipped[item.key]>0).map(([id,item])=>({id:Number(id),name:item.name,qty:this.shipped[item.key],price:item.price}));
     const total=items.reduce((sum,item)=>sum+item.qty*item.price,0);
     this.playEffect(total?'coin':'sleep');this.money+=total;for(const key of Object.keys(this.shipped))this.shipped[key]=0;this.pendingReport={day:this.day,items,total};
-    this.dayMinute=rest?360:0;if(rest)this.energy=100;this.day++;for(const [key,p] of this.plots){if(p.crop&&(p.wet||this.weather(this.day-1)==='Rain'))p.age=Math.min(3,p.age+1);p.wet=false;if(this.plotViews.has(key))this.drawPlot(...key.split(',').map(Number));}
-    this.saveFarm();this.refreshFarmUI();this.notice(this.day===6&&this.firstChapter()==='invited'?'Mara wants to talk · Open Journal (J)':'A new day begins. Water your crops!');this.showEarningsReport();
+    const farm=this.story.farm;
+    farm.stats.shipped+=items.reduce((sum,i)=>sum+i.qty,0);
+    nightAnimals(farm,this.bag,this.day);
+    const prevSeason=this.season(),rain=this.weather()==='Rain';
+    this.dayMinute=rest?360:0;if(rest)this.energy=100;this.day++;
+    for(const [key,p] of this.plots){
+      growCrop(p,p.wet||rain,prevSeason);
+      const [x,y]=key.split(',').map(Number);
+      p.wet=this.weather()==='Rain'||irrigated(farm,x,y);
+      if(this.plotViews.has(key))this.drawPlot(x,y);
+    }
+    this.redrawFarmBuildings();for(const [key,o] of Object.entries(farm.objects))if(o.work)this.drawFarmObject(key);
+    
+    this.saveFarm();this.refreshFarmUI();this.notice('A new day begins. Check crops, buildings and animals!');this.showEarningsReport();
   }
 
   makeCharacterAssets(){
@@ -2240,9 +2262,11 @@ class WorldScene extends Phaser.Scene {
     this.updateVegetation(body.velocity.x,body.velocity.y);
     this.streamChunks();
     if(this.refreshMap && this.time.now>(this.nextMapUpdate||0)){this.refreshMap();this.nextMapUpdate=this.time.now+100;}
-    if(this.time.now>(this.nextCursorUpdate||0)){this.updateTileCursor();this.nextCursorUpdate=this.time.now+50;}
+    if(this.time.now>(this.nextCursorUpdate||0)){if(this.farmPlacement)this.updateFarmGhost();else this.updateTileCursor();this.nextCursorUpdate=this.time.now+50;}
   }
 }
+
+Object.assign(WorldScene.prototype,farmMethods);
 
 const config = {
   type: Phaser.AUTO,

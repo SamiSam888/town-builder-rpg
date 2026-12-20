@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/progression-smoke.mjs"
+    "test": "node tests/progression-smoke.mjs && node tests/farm-smoke.mjs"
   },
   "dependencies": {
     "phaser": "^3.90.0"
