@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as farm from '../src/farm-system.js';
 import {farmMethods} from '../src/farm-ui.js';
+import {mobileMethods} from '../src/mobile.js';
 
 const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 const moduleSource=source.slice(source.indexOf('const TILE'),source.indexOf('const config =')).replaceAll('import.meta','meta');
@@ -13,7 +14,7 @@ const storage={
   clear:()=>values.clear()
 };
 const Phaser={Scene:class{},Math:{Clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}};
-const imports={...farm,farmMethods};
+const imports={...farm,farmMethods,mobileMethods};
 const api=new Function('Phaser','localStorage',...Object.keys(imports),moduleSource+';return {WorldScene,normalizeProfile,loadTitleProfile,saveTitleProfile}')(Phaser,storage,...Object.values(imports));
 const {WorldScene,normalizeProfile,loadTitleProfile,saveTitleProfile}=api;
 

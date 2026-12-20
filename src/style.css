@@ -236,3 +236,155 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 .seed-card .seed-icon{width:42px;height:48px;object-fit:contain;image-rendering:pixelated;float:right;margin:0 4px 4px 10px}
 .seed-card small{display:block;color:#8f694a;font-size:12px;margin:4px}
 @media(max-width:600px){.farm-open{left:7px;font-size:10px;padding:5px}.farm-placement{width:70%;font-size:12px;top:5px;padding:5px}.farm-placement small{font-size:10px}.farm-placement button{font-size:10px;padding:4px}}
+
+/* Phone and installed-app layout. The canvas is resized by Phaser rather than
+   stretched, so touch coordinates and the camera remain correct on rotation. */
+.touch-header,.touch-menu,.touch-tool-dock,.touch-controls{display:none}
+body.touch-layout{min-width:0;width:100%;height:100vh;height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);touch-action:auto;display:flex;align-items:stretch;justify-content:center;background:#1b2922}
+body.touch-layout #game-shell{height:100%;width:100%;min-height:0;max-width:none;display:flex;flex-direction:column}
+body.touch-layout .topbar,body.touch-layout .statusbar,body.touch-layout .corner-note{display:none}
+body.touch-layout .game-frame{flex:1;width:100%;height:100%;min-height:0;border:0;box-shadow:none;overflow:hidden}
+body.touch-layout #game{width:100%;height:100%;aspect-ratio:auto;touch-action:auto;overflow:hidden}
+body.touch-layout #game>canvas{display:block;width:100%!important;height:100%!important;touch-action:none;user-select:none}
+body.touch-layout #game canvas:not(:first-child){image-rendering:pixelated}
+body.touch-layout #game .regional-minimap{display:none;top:60px!important;right:8px!important;width:min(245px,65%)!important;max-width:none!important;pointer-events:none}
+body.touch-layout #game .regional-minimap canvas{height:auto!important;aspect-ratio:12/7}
+body.touch-layout #game.touch-map-open .regional-minimap{display:block}
+body.touch-layout .legacy-hud-button,body.touch-layout .farm-open,body.touch-layout .game-clock,body.touch-layout .energy-side,body.touch-layout .farm-money,body.touch-layout .farm-status{display:none!important}
+
+.touch-layout #game{--touch-ink:#fff2d3;--touch-body:#24382fe9;--touch-line:#bca778;--touch-edge:8px}
+.touch-layout .touch-header{position:absolute;z-index:13;top:var(--touch-edge);left:var(--touch-edge);right:var(--touch-edge);display:flex;align-items:flex-start;justify-content:space-between;gap:6px;pointer-events:none}
+.touch-layout .touch-status{background:#27392ded;border:1.5px solid #cab27e;border-radius:6px;box-shadow:0 2px 0 #14271c85;padding:5px 7px;min-width:0;color:var(--touch-ink);max-width:56%;font-size:10px}
+.touch-layout .touch-clock{white-space:nowrap;font-size:9px;letter-spacing:-.25px}
+.touch-layout .touch-stats{display:flex;align-items:center;gap:6px;margin-top:4px;white-space:nowrap;font-size:10px}
+.touch-layout .touch-gold{color:#f1cc77}
+.touch-layout .touch-energy{color:#e6efbd}
+.touch-layout .touch-energy-track{height:6px;flex:1;min-width:16px;max-width:46px;border-radius:2px;background:#15251c;overflow:hidden;border:1px solid #788462}
+.touch-layout .touch-energy-fill{height:100%;display:block;background:#9fcd71}
+.touch-layout .touch-header-buttons{display:flex;gap:4px;pointer-events:auto}
+.touch-layout :is(.touch-square,.touch-menu-btn,.touch-cycle,.touch-tool-choice,.touch-small-action,.touch-action){font-family:'Silkscreen',monospace!important;background:var(--touch-body);border:1.5px solid var(--touch-line);color:var(--touch-ink);border-radius:7px;box-shadow:0 2px 0 #11271c9c;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.touch-layout .touch-square{font-size:10px;min-width:43px;min-height:44px;padding:5px 7px}
+.touch-layout .touch-menu{position:absolute;z-index:20;top:60px;right:var(--touch-edge);width:min(235px,80%);display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px;border:2px solid #bca778;background:#24382ff2;border-radius:7px;box-shadow:0 8px 25px #111a1766}
+.touch-layout .touch-menu[hidden]{display:none!important}
+.touch-layout .touch-menu-btn{min-height:44px;font-size:11px;padding:6px}
+.touch-layout .touch-menu-btn:last-child{grid-column:1/-1;background:#87673f;border-color:#ebd198}
+.touch-layout .touch-tool-dock{position:absolute;z-index:12;left:50%;bottom:var(--touch-edge);transform:translateX(-50%);display:flex;gap:4px;align-items:stretch;width:max-content;max-width:calc(100% - 16px);pointer-events:auto}
+.touch-layout .touch-cycle{width:42px;height:44px;padding:0;font-size:23px;line-height:1}
+.touch-layout .touch-tool-choice{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;min-width:132px;max-width:210px;padding:4px 9px;font-size:10px}
+.touch-layout .touch-tool-icon{width:27px;height:27px;object-fit:contain;image-rendering:pixelated;flex:none}
+.touch-layout .touch-tool-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:132px}
+.touch-layout .touch-tool-arrow{font-size:10px;color:#e3d2a0;flex:none}
+.touch-layout #game.touch-tools-open .touch-tool-arrow{transform:rotate(180deg)}
+.touch-layout .touch-controls{position:absolute;left:var(--touch-edge);right:var(--touch-edge);bottom:64px;z-index:11;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.touch-layout .touch-stick{position:relative;width:124px;height:124px;flex:none;border:2px solid #d1bc85;border-radius:50%;background:#22372d90;box-shadow:0 3px 9px #17261d70;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.touch-layout .touch-stick-ring{position:absolute;inset:16%;border:1px dashed #ddd1a56e;border-radius:50%;pointer-events:none}
+.touch-layout .touch-stick-marks{position:absolute;inset:0;display:grid;place-items:center;color:#d6cbae44;font-size:68px;pointer-events:none}
+.touch-layout .touch-stick-knob{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);background:#d3b778d9;border:2px solid #f1dbab;border-radius:50%;box-shadow:0 3px 0 #664e34aa;pointer-events:none}
+.touch-layout .touch-actions{display:grid;grid-template-columns:72px 72px;gap:6px;pointer-events:none;align-items:end}
+.touch-layout .touch-small-action{min-height:44px;font-size:10px;padding:6px;pointer-events:auto}
+.touch-layout .touch-action{grid-column:2;width:72px;height:72px;border-radius:50%;font-size:15px;font-weight:700;justify-self:end;background:#7b5a38e8;border:2px solid #edcf85;pointer-events:auto;touch-action:none}
+.touch-layout .pressed,.touch-layout .touch-small-action:active,.touch-layout .touch-square:active,.touch-layout .touch-cycle:active{background:#b59965;color:#24372d}
+.touch-layout .farm-hud{width:calc(100% - 12px);max-width:440px!important;bottom:193px!important;z-index:10!important;padding:0!important;pointer-events:none}
+.touch-layout .farm-hud .farm-hotbar{display:none!important;grid-template-columns:repeat(9,minmax(0,1fr))!important;gap:3px!important;padding:4px!important;pointer-events:auto;border-radius:6px}
+.touch-layout #game.touch-tools-open .farm-hotbar{display:grid!important}
+.touch-layout .farm-hotbar button{min-width:0;height:auto;min-height:29px;padding:1px!important}
+.touch-layout .farm-hotbar button span{font-size:9px!important}
+.touch-layout .farm-notice{font-size:11px;line-height:1.4;text-shadow:1px 1px 0 #1a271c,-1px -1px 0 #1a271c!important;min-height:18px!important;padding:2px 0}
+.touch-layout .farm-notice:empty{display:none}
+.touch-layout #game:has(.inventory-panel[style*="display: block"]) :is(.touch-controls,.touch-tool-dock,.farm-hud,.touch-menu),
+.touch-layout #game:has(.inventory-panel[style*="display:block"]) :is(.touch-controls,.touch-tool-dock,.farm-hud,.touch-menu){visibility:hidden}
+
+/* Both phone orientations share controls; landscape places the toolbar
+   between the two thumb zones, leaving the world center clear. */
+@media (orientation:landscape){
+ body.touch-layout:not([data-mobile-preview="portrait"]) .touch-controls{bottom:var(--touch-edge)}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .farm-hud{bottom:58px!important;width:calc(100% - 292px)}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .touch-stick{width:116px;height:116px}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .touch-actions{grid-template-columns:64px 66px}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .touch-action{width:66px;height:66px}
+}
+body.touch-layout[data-mobile-preview="landscape"] .touch-controls{bottom:var(--touch-edge)}
+body.touch-layout[data-mobile-preview="landscape"] .farm-hud{bottom:58px!important;width:calc(100% - 292px)}
+body.touch-layout[data-mobile-preview="landscape"] .touch-stick{width:116px;height:116px}
+body.touch-layout[data-mobile-preview="landscape"] .touch-actions{grid-template-columns:64px 66px}
+body.touch-layout[data-mobile-preview="landscape"] .touch-action{width:66px;height:66px}
+@media (max-width:360px) and (orientation:portrait){
+ .touch-layout .touch-status{padding:5px;max-width:54%}
+ .touch-layout .touch-clock{font-size:8px}
+ .touch-layout .touch-square{min-width:39px;padding:4px;font-size:9px}
+ .touch-layout .touch-header-buttons{gap:3px}
+ .touch-layout .touch-stick{width:109px;height:109px}
+ .touch-layout .touch-actions{grid-template-columns:61px 64px}
+ .touch-layout .touch-action{width:64px;height:64px}
+ .touch-layout .farm-hud{bottom:178px!important}
+}
+@media (max-height:360px) and (orientation:landscape){
+ .touch-layout .touch-stick{width:98px!important;height:98px!important}
+ .touch-layout .touch-action{width:57px!important;height:57px!important}
+ .touch-layout .touch-small-action{min-height:38px}
+ .touch-layout .farm-hud{width:calc(100% - 260px)!important}
+}
+
+/* Touch inventory: tap to select and move, with explicit shipping actions. */
+.inventory-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.inventory-close,.inventory-touch-actions button{font-size:11px;background:#f0dfb6;border:1.5px solid #806749;color:#382e24;border-radius:4px;cursor:pointer;padding:8px}
+.inventory-touch-actions button[hidden]{display:none!important}
+.touch-layout .inventory-panel{inset:59px 8px 8px!important;transform:none!important;width:auto!important;max-width:640px!important;height:max-content!important;max-height:calc(100% - 67px)!important;margin:0 auto!important;overflow:auto!important;overscroll-behavior:contain;touch-action:pan-y;padding:10px!important;z-index:17!important;font-size:12px!important;border-radius:6px}
+.touch-layout .inventory-title{position:sticky;top:-10px;background:#c8b99d;padding:6px 0;z-index:3}
+.touch-layout .inventory-title button{min-height:42px;min-width:70px}
+.touch-layout .inventory-grid{max-height:none!important;overflow:visible!important;grid-template-columns:repeat(9,minmax(0,1fr))!important}
+.touch-layout .inventory-grid button{touch-action:pan-y!important;user-select:none;-webkit-user-select:none;min-width:0}
+.touch-layout .inventory-grid button span{font-size:10px!important}
+.touch-layout .inventory-picked{outline:3px solid #f6e297!important;outline-offset:-1px;background:#6c854f!important}
+.touch-layout .inventory-touch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:8px;padding:6px;border:1px solid #a38e68;background:#e0ccaa;border-radius:4px}
+.touch-layout .inventory-touch-hint{font-size:10px;line-height:1.5;width:100%}
+.touch-layout .inventory-touch-actions button{min-height:42px}
+.touch-layout .inventory-panel [data-shipping-drop] button{min-height:36px}
+
+/* Journal and title panels use the available screen height and natural touch scroll. */
+.touch-layout #game dialog:not(.conversation){position:absolute;inset:0;margin:auto!important;width:min(96%,640px)!important;max-width:96%!important;max-height:94%!important;padding:12px!important;font-size:13px!important;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+.touch-layout #game dialog button{min-height:42px;touch-action:manipulation}
+.touch-layout #game dialog.conversation{width:min(94vw,640px)!important;max-height:62dvh!important;inset:auto 0 3vh;padding:12px!important}
+.touch-layout .farm-tabs{gap:4px}
+.touch-layout .farm-tabs button{min-height:40px;font-size:11px!important;padding:5px 7px!important}
+.touch-layout .farm-card{padding:8px}
+.touch-layout .farm-card p{font-size:12px;line-height:1.45}
+.touch-layout .farm-placement{top:60px!important;width:min(96%,430px)!important;padding:7px!important;z-index:22!important}
+.touch-layout .farm-placement strong{font-size:11px}
+.touch-layout .farm-placement small{font-size:10px;margin-top:4px}
+.placement-buttons{display:flex;gap:4px;flex:none}
+.placement-buttons button[hidden]{display:none!important}
+.touch-layout .placement-buttons button{min-height:40px;padding:5px 8px;font-size:10px}
+.touch-layout .placement-confirm{background:#a9cd86;border-color:#cbe6a4}
+.touch-layout .placement-confirm:disabled{opacity:.48;cursor:not-allowed}
+.touch-layout .title-screen{padding:8px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;place-items:safe center}
+.touch-layout .title-card{width:min(100%,650px);max-height:100%;overflow:auto;padding:16px;touch-action:pan-y}
+.touch-layout .title-logo{font-size:clamp(27px,9vw,52px);overflow-wrap:anywhere}
+.touch-layout .title-description{font-size:10px}
+.touch-layout .title-action{min-height:44px}
+.touch-layout .character-preview{min-height:145px}
+.touch-layout .creator-layout{display:grid;grid-template-columns:1fr;gap:10px}
+@media (orientation:landscape){
+ body.touch-layout:not([data-mobile-preview="portrait"]) .creator-layout{grid-template-columns:1fr 1.4fr}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .title-card{padding:12px}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .title-logo{font-size:32px;margin:3px 0 8px}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .title-description{margin-bottom:8px}
+ body.touch-layout:not([data-mobile-preview="portrait"]) .title-menu{margin-top:8px;gap:5px;grid-template-columns:1fr 1fr;width:min(440px,100%)}
+}
+.install-guide{max-width:min(480px,92vw);max-height:85dvh;border:3px solid #be9b68;border-radius:9px;background:#20352b;color:#f5e6bf;padding:20px;line-height:1.6;font-size:14px;overflow:auto;touch-action:pan-y}
+.install-guide::backdrop{background:#0f1d19aa}
+.install-guide h2{font-size:19px}
+.install-guide button{width:100%}
+
+/* Explicit mobile preview URLs allow desktop QA of phone ratios without
+   changing the orientation or viewport of a real phone. */
+body.touch-layout[data-mobile-preview]{align-items:center;justify-content:center;padding:10px}
+body.touch-layout[data-mobile-preview="portrait"] #game-shell{width:min(390px,100%);height:min(844px,100%)}
+body.touch-layout[data-mobile-preview="landscape"] #game-shell{width:min(844px,100%);height:min(390px,100%)}
+body.touch-layout[data-mobile-preview="landscape"] .creator-layout{grid-template-columns:1fr 1.4fr}
+body.touch-layout[data-mobile-preview="landscape"] .title-logo{font-size:32px}
+body.touch-layout[data-mobile-preview="landscape"] .title-menu{grid-template-columns:1fr 1fr;width:min(440px,100%)}
+body.touch-layout[data-mobile-preview="portrait"] #game dialog:not(.conversation){width:min(374px,96vw)!important;max-height:min(790px,90vh)!important}
+body.touch-layout[data-mobile-preview="landscape"] #game dialog:not(.conversation){width:min(640px,96vw)!important;max-height:min(354px,90vh)!important}
+body.touch-layout[data-mobile-preview="portrait"] #game dialog.conversation{width:min(374px,94vw)!important;max-height:min(440px,58vh)!important}
+body.touch-layout[data-mobile-preview="landscape"] #game dialog.conversation{width:min(640px,94vw)!important;max-height:240px!important;inset:0!important}

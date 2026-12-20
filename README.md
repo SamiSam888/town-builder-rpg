@@ -14,6 +14,16 @@ npm test
 npm run dev
 ```
 
+## Mobile & home-screen app
+
+Hearthwood is installable as a progressive web app (PWA) and supports both phone orientations. On iPhone/iPad, open the game in Safari and choose **Share → Add to Home Screen**. On Android, use Chrome’s **Install app** or **Add to Home screen** menu option. The title screen also includes an install button.
+
+Use the left thumb joystick for movement, **Run** to toggle running, **Use** for the active tool, and **Interact/Exit** at doors and shops. Tap world objects or nearby soil directly. The lower tool selector cycles through the hotbar; tap it to expand or collapse all nine slots. **Bag** opens inventory: tap an item then a destination to move it. At the shipping box, select an item and use the Ship 1 / Ship stack buttons. Use **Menu** for farm, crafting, building, market and fishing pages, and **Map** for the collapsible minimap. Construction has a tap-to-preview and **Place** confirmation.
+
+After the first successful online load, the installed game can use its cached release offline. A connection is needed to install or fetch future updates. Saves stay in the browser's local storage (no cross-device synchronization).
+
+Desktop mobile previews: append `?mobile=portrait` or `?mobile=landscape` to the game URL.
+
 ## Your homestead
 
 - Plant 14 varieties of seasonal crops, including long-lived crops that regrow. Roots are available year-round; other crops go dormant outside their growing season.
@@ -39,4 +49,4 @@ Your existing local browser farm save is reused and expanded without requiring a
 
 ## Tests
 
-`npm test` runs both the prior progression tests and farm scene/rules tests. `npm run build` verifies the production bundle. The app uses Phaser 3 and Vite.
+`npm test` runs both the prior progression tests and farm scene/rules tests. `npm run build` verifies the production bundle. `npm run test:pwa` verifies the generated install/offline bundle after a build. The app uses Phaser 3 and Vite.

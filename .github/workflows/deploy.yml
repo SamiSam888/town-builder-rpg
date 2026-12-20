@@ -38,6 +38,9 @@ jobs:
       - name: Build game
         run: npm run build
 
+      - name: Verify installable PWA bundle
+        run: npm run test:pwa
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:

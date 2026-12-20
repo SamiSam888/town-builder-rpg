@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {touchLayout,cameraZoom,joystickVector,inventoryTap,mobileMethods} from '../src/mobile.js';
+
+assert(!touchLayout(null,false,false));
+assert(touchLayout(null,true,false));
+assert(touchLayout(null,false,true));
+assert(touchLayout('portrait',false,false));
+assert(touchLayout('landscape',false,false));
+for(const [w,h] of [[390,844],[844,390],[320,568],[667,375]]){
+ const outside=cameraZoom(w,h),inside=cameraZoom(w,h,true);
+ assert(outside>=.75&&outside<=1.18);
+ assert(inside>=.54&&inside<=1.5);
+ assert(500*inside<=w+1,'interior width fits phone');
+ assert(390*inside<=h+1,'interior height fits phone');
+}
+assert.deepEqual(joystickVector(3,2,40),{x:0,y:0});
+assert.deepEqual(joystickVector(100,0,40),{x:1,y:0});
+const diagonal=joystickVector(40,40,40);
+assert(Math.abs(Math.hypot(diagonal.x,diagonal.y)-1)<1e-6);
+assert(joystickVector(-20,0,40).x<0);
+const slots=[0,null,14,2];
+let t=inventoryTap(slots,null,2);
+assert.equal(t.pick,2);
+t=inventoryTap(slots,t.pick,1);
+assert(t.swapped);assert.deepEqual(slots,[0,14,null,2]);assert.equal(t.pick,null);
+assert.equal(inventoryTap(slots,null,2).pick,null);
+assert.equal(inventoryTap(slots,1,1).pick,null);
+assert.deepEqual(inventoryTap(slots,1,-1),{pick:1,swapped:false});
+let placement;
+const scene={...mobileMethods,mobilePlacementTarget:{x:39,y:21},placeFarmAt:w=>placement=w,farmGhost:{clear(){}},updateFarmGhost(){}};
+scene.confirmMobilePlacement();
+assert.deepEqual(placement,{x:1264,y:688});assert.equal(scene.mobilePlacementTarget,null);
+scene.mobileVector={x:.8,y:.2};scene.mobileUse=true;scene.resetTouchInput();assert(!scene.mobileUse);assert.deepEqual(scene.mobileVector,{x:0,y:0});
+
+const manifest=JSON.parse(fs.readFileSync('public/manifest.webmanifest','utf8'));
+assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');assert.equal(manifest.display,'standalone');assert.equal(manifest.orientation,'any');
+for(const icon of manifest.icons){const p=fs.readFileSync('public/'+icon.src);assert.equal(p.subarray(1,4).toString(),'PNG');const [w,h]=icon.sizes.split('x').map(Number);assert.equal(p.readUInt32BE(16),w);assert.equal(p.readUInt32BE(20),h);}
+
+const handlers={},stored=new Map(),removed=[],precache=[];
+const caches={open:async()=>({addAll:async paths=>{precache.push(...paths);for(const path of paths)stored.set(path,{ok:true,path});}}),keys:async()=>['hearthwood-pwa-old','unrelated'],delete:async k=>removed.push(k),match:async req=>stored.get(typeof req==='string'?req:req.url)};
+let online=true,claimed=false;
+const source=fs.readFileSync('scripts/sw-template.js','utf8').replace('__VERSION__','test').replace('__PRECACHE__',JSON.stringify(['./index.html','./assets/game.js']));
+vm.runInNewContext(source,{URL,Response,caches,fetch:async req=>{if(!online)throw Error('offline');return {ok:true,network:true};},self:{registration:{scope:'https://example.com/town-builder-rpg/'},skipWaiting:async()=>{},clients:{claim:async()=>{claimed=true;}},addEventListener:(event,fn)=>handlers[event]=fn}});
+let result;handlers.install({waitUntil:p=>result=p});await result;
+assert(precache.includes('https://example.com/town-builder-rpg/index.html'));
+handlers.activate({waitUntil:p=>result=p});await result;assert.deepEqual(removed,['hearthwood-pwa-old']);assert(claimed);
+handlers.fetch({request:{method:'GET',url:'https://example.com/town-builder-rpg/',mode:'navigate'},respondWith:p=>result=p});assert((await result).network);
+online=false;handlers.fetch({request:{method:'GET',url:'https://example.com/town-builder-rpg/?mobile=portrait',mode:'navigate'},respondWith:p=>result=p});assert.equal((await result).path,'https://example.com/town-builder-rpg/index.html');
+handlers.fetch({request:{method:'GET',url:'https://example.com/town-builder-rpg/assets/game.js'},respondWith:p=>result=p});assert.equal((await result).path,'https://example.com/town-builder-rpg/assets/game.js');
+console.log('Mobile rules: dual orientation camera, diagonal joystick, inventory selection, placement confirmation, install manifest/icons and offline cache lifecycle passed.');

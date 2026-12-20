@@ -52,8 +52,9 @@ export const farmMethods={
     this.farmViews=new Map();this.farmBuildings=new Map();
     this.farmGhost=this.add.graphics().setDepth(11999);
     this.farmToolbar=document.createElement('div');this.farmToolbar.className='farm-placement';this.farmToolbar.hidden=true;
-    this.farmToolbar.innerHTML='<div><strong></strong><small></small></div><button type="button">Cancel · Esc</button>';
-    this.farmToolbar.querySelector('button').onclick=()=>this.cancelFarmPlacement();
+    this.farmToolbar.innerHTML='<div><strong></strong><small></small></div><div class="placement-buttons"><button class="placement-confirm" type="button" hidden>Place</button><button class="placement-cancel" type="button">Cancel · Esc</button></div>';
+    this.farmToolbar.querySelector('.placement-cancel').onclick=()=>this.cancelFarmPlacement();
+    this.farmConfirm=this.farmToolbar.querySelector('.placement-confirm');this.farmConfirm.onclick=()=>this.confirmMobilePlacement();
     host.append(this.farmToolbar);
     const button=document.createElement('button');button.className='farm-open';button.textContent='Farm · B';button.onclick=()=>this.journal('Farm');host.append(button);
     this.input.keyboard.on('keydown-B',e=>{if(!e.repeat){this.cancelFarmPlacement();this.journal('Farm');}});
@@ -90,18 +91,19 @@ export const farmMethods={
   },
   startFarmPlacement(type){
     if(this.insideHome){this.journal('Farm','Go outside to build.');return;}
-    this.book.close();this.farmPlacement=type;this.farmToolbar.hidden=false;
+    this.book.close();this.resetTouchInput();this.mobilePlacementTarget=null;this.farmPlacement=type;this.farmToolbar.hidden=false;this.farmConfirm.hidden=!this.touchMode;this.farmConfirm.disabled=true;
     this.farmToolbar.querySelector('strong').textContent=type==='remove'?'Remove / reclaim':(BUILDINGS[type]||objDef(type)).name;
-    this.farmToolbar.querySelector('small').textContent='Click a tile to place · Esc to cancel';
+    this.farmToolbar.querySelector('small').textContent=this.touchMode?'Tap a tile, then press Place':'Click a tile to place · Esc to cancel';this.farmToolbar.querySelector('.placement-cancel').textContent=this.touchMode?'Cancel':'Cancel · Esc';
     this.tileCursor?.setVisible(false);
   },
   cancelFarmPlacement(){
-    this.farmPlacement=null;this.farmGhost?.clear();if(this.farmToolbar)this.farmToolbar.hidden=true;
+    this.farmPlacement=null;this.mobilePlacementTarget=null;this.farmGhost?.clear();if(this.farmToolbar)this.farmToolbar.hidden=true;
     if(!this.insideHome)this.tileCursor?.setVisible(true);
   },
   updateFarmGhost(){
     if(!this.farmPlacement)return;
-    const p=this.input.activePointer,w=this.cameras.main.getWorldPoint(p.x,p.y),x=Math.floor(w.x/32),y=Math.floor(w.y/32);
+    if(this.touchMode&&!this.mobilePlacementTarget){this.farmGhost.clear();this.farmConfirm.disabled=true;this.farmToolbar.querySelector('small').textContent='Tap a tile to preview placement';return;}
+    const p=this.input.activePointer,w=this.cameras.main.getWorldPoint(p.x,p.y),x=this.touchMode?this.mobilePlacementTarget.x:Math.floor(w.x/32),y=this.touchMode?this.mobilePlacementTarget.y:Math.floor(w.y/32);
     const def=BUILDINGS[this.farmPlacement]||objDef(this.farmPlacement)||{};
     const b=this.farmPlacement==='remove'?buildingAt(this.story.farm,x,y):null;
     const [a,c,ww,hh]=b?[b.x,b.y,BUILDINGS[b.type].w,BUILDINGS[b.type].h]:[x,y,def.w||1,def.h||1];
@@ -109,7 +111,7 @@ export const farmMethods={
     g.clear();g.fillStyle(col,.24).fillRect(a*32,c*32,ww*32,hh*32);g.lineStyle(2,col,.95).strokeRect(a*32,c*32,ww*32,hh*32);
     for(let i=1;i<ww;i++)g.lineBetween((a+i)*32,c*32,(a+i)*32,(c+hh)*32);
     for(let j=1;j<hh;j++)g.lineBetween(a*32,(c+j)*32,(a+ww)*32,(c+j)*32);
-    this.farmToolbar.querySelector('small').textContent=error||'Ready · click to confirm placement';
+    this.farmToolbar.querySelector('small').textContent=error||(this.touchMode?'Ready · press Place':'Ready · click to confirm placement');if(this.touchMode)this.farmConfirm.disabled=!!error;
   },
   placeFarmAt(w){
     if(!this.farmPlacement)return false;
@@ -252,7 +254,7 @@ export const farmMethods={
     const id=Number(room.split(' ')[1]),b=this.story.farm.buildings.find(o=>o.id===id);
     if(!b)return;
     const def=BUILDINGS[b.type];
-    label(0,-91,def.name+' · Space to manage');
+    label(0,-91,def.name+(this.touchMode?' · Tap to manage':' · Space to manage'));
     const manage=()=>{this.activeFarmBuilding=id;this.journal('Building');};
     const plank=rect(0,-61,106,28,0x6a4731,10002).setInteractive({useHandCursor:true});rect(0,-65,97,16,0xa77b49,10003);
     plank.on('pointerdown',manage);

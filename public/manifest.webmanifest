@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Hearthwood — A Homestead Adventure",
+  "short_name": "Hearthwood",
+  "description": "Grow a living farm and build your own homestead in a cozy pixel-art world.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#17251f",
+  "background_color": "#17251f",
+  "icons": [
+    {"src":"icons/hearthwood-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icons/hearthwood-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icons/hearthwood-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
