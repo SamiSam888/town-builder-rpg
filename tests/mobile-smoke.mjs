@@ -50,3 +50,31 @@ handlers.fetch({request:{method:'GET',url:'https://example.com/town-builder-rpg/
 online=false;handlers.fetch({request:{method:'GET',url:'https://example.com/town-builder-rpg/?mobile=portrait',mode:'navigate'},respondWith:p=>result=p});assert.equal((await result).path,'https://example.com/town-builder-rpg/index.html');
 handlers.fetch({request:{method:'GET',url:'https://example.com/town-builder-rpg/assets/game.js'},respondWith:p=>result=p});assert.equal((await result).path,'https://example.com/town-builder-rpg/assets/game.js');
 console.log('Mobile rules: dual orientation camera, diagonal joystick, inventory selection, placement confirmation, install manifest/icons and offline cache lifecycle passed.');
+
+// The title panorama uses an independent, deterministic camera and actor
+// movement. Strip the Vite-only URL map to exercise the rendering methods in Node.
+const titleSource=fs.readFileSync('src/title-farm.js','utf8');
+const previewSource=titleSource.slice(titleSource.indexOf('const W=')).replaceAll('export ','');
+let painted=0;
+const canvasContext={
+  fillRect(...args){assert(args.every(Number.isFinite));painted++;},
+  drawImage(im,...args){assert(args.every(Number.isFinite));painted++;},
+  beginPath(){},ellipse(...args){assert(args.every(Number.isFinite));},fill(){},
+  save(){},restore(){},translate(){},scale(){}
+};
+const fakeDoc={createElement:()=>({getContext:()=>canvasContext})};
+const preview=new Function('document',previewSource+';return {panoramaCamera,farmActorPosition,makeLandscape,drawActors,panoramaWidth,panoramaHeight}')(fakeDoc);
+assert.equal(preview.panoramaCamera(0,165),242);
+assert.equal(preview.panoramaCamera(0,640),64);
+assert.equal(preview.panoramaCamera(10,640),174);
+assert.equal(preview.panoramaCamera(preview.panoramaWidth/11,640),64);
+assert.equal(preview.panoramaCamera(80,165,true),242);
+const actor={x:100,y:200,dx:40,dy:0,speed:1,phase:0};
+assert.equal(preview.farmActorPosition(.5,actor).x,120);
+assert.equal(preview.farmActorPosition(1.5,actor).x,120);
+assert.equal(preview.farmActorPosition(1.5,actor).forward,false);
+const art=Object.fromEntries(['tree','house_01','house_02','box_A_01','radish_04','cabbage_06','potato_04','onion_04','grass_a','grass_b','flower_b','boy_walk','girl_walk','girl_water','chicken_walk','chick_walk'].map(k=>[k,{width:k.includes('walk')?128:112,height:k.includes('walk')?96:32}]));
+const pano=preview.makeLandscape(art);assert.equal(pano.width,1280);assert.equal(pano.height,360);
+for(const time of [0,1.2,9.5,50,116])preview.drawActors(canvasContext,art,time);
+assert(painted>2000);
+console.log('Title panorama: camera loop, portrait framing, reduced motion, farm actor paths and scene drawing passed.');

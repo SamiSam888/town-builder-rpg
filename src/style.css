@@ -388,3 +388,55 @@ body.touch-layout[data-mobile-preview="portrait"] #game dialog:not(.conversation
 body.touch-layout[data-mobile-preview="landscape"] #game dialog:not(.conversation){width:min(640px,96vw)!important;max-height:min(354px,90vh)!important}
 body.touch-layout[data-mobile-preview="portrait"] #game dialog.conversation{width:min(374px,94vw)!important;max-height:min(440px,58vh)!important}
 body.touch-layout[data-mobile-preview="landscape"] #game dialog.conversation{width:min(640px,94vw)!important;max-height:240px!important;inset:0!important}
+
+/* Living title panorama. A smaller left-side menu leaves the farm visible.
+   The home card moves to the lower half of narrow portrait screens. */
+body.title-open:not(.touch-layout){padding:0;background:#446a43;overflow:hidden}
+body.title-open:not(.touch-layout) #game-shell{width:100%;max-width:none;height:100dvh}
+body.title-open:not(.touch-layout) .game-frame{height:100%;border:0;box-shadow:none}
+body.title-open:not(.touch-layout) #game{height:100%;aspect-ratio:auto}
+body.title-open :is(.topbar,.statusbar,.corner-note){display:none!important}
+.title-screen{isolation:isolate;overflow:hidden;background:#92b763;position:absolute}
+.title-panorama{position:absolute;inset:0;z-index:-2;display:block;image-rendering:pixelated;pointer-events:none}
+.title-screen::before{inset:0;height:100%;clip-path:none;opacity:1;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#14291c9c 0%,#21392638 47%,#203d2320 100%),linear-gradient(0deg,#172c2169,transparent 35%)}
+.title-screen:not(.title-home)::before{background:#14281f8c}
+.title-screen:not(.title-home){overflow:auto}
+.title-screen.title-home{display:flex;align-items:center;justify-content:flex-start;padding:clamp(24px,5vw,82px);overflow:hidden}
+.title-card.title-home-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;overflow:visible;width:min(425px,44%);padding:clamp(18px,2.9vw,32px);border:2px solid #c6ac75;border-radius:8px;background:linear-gradient(145deg,#203e30f2,#16291fee);box-shadow:0 5px 0 #172a20a8,0 0 0 4px #263b2a9e,0 16px 44px #12291f70,inset 0 0 0 2px #566c49}
+.title-home-card .title-eyebrow{letter-spacing:.15em;font-size:10px;color:#e1c389;margin:0 0 8px}
+.title-home-card .title-logo{font-size:clamp(25px,3.8vw,51px);line-height:1.05;letter-spacing:-.045em;color:#fff0c3;margin:3px 0 10px;white-space:nowrap;text-shadow:0 2px #f1d291,2px 3px #935b36,3px 5px #122b1f}
+.title-home-card .title-description{font-size:12px;line-height:1.4;margin:2px 0 11px;color:#c8d8b5}
+.title-home-card .title-menu{display:grid;gap:8px;width:100%;margin:10px 0 0}
+.title-home-card .title-action{border-radius:4px;min-height:46px;font-size:12px;background:#385943;border-color:#8fa676;box-shadow:0 2px 0 #10291f,inset 0 1px #a6c38c45}
+.title-home-card .title-action.primary{color:#3b2e1e;background:linear-gradient(#f0cb7e,#cda35b);border-color:#f9e1a4;box-shadow:0 3px 0 #695331,inset 0 1px #fff3c5}
+.title-home-card .title-action:last-child{background:#203a2b;border-color:#65805d;color:#e4dfbf}
+.title-home-card .title-hint{margin:13px 0 0;color:#c0cba5;font-size:9px}
+.title-home-card .title-action[hidden]{display:none!important}
+body.high-contrast .title-card.title-home-card{background:#13251e;border-color:#fff0a8}
+body.high-contrast .title-home-card .title-action{border-color:#fff0a8}
+@media (max-height:540px) and (orientation:landscape){
+  .title-screen.title-home{padding:14px 24px}
+  .title-card.title-home-card{width:min(355px,45%);padding:14px 16px}
+  .title-home-card .title-logo{font-size:clamp(25px,3.9vw,35px)}
+  .title-home-card .title-menu{grid-template-columns:1fr 1fr;gap:7px;margin-top:5px}
+  .title-home-card .title-action{font-size:10px;min-height:43px;padding:7px 4px}
+  .title-home-card .title-eyebrow{font-size:8px;margin-bottom:3px}
+  .title-home-card .title-description{font-size:10px;margin-bottom:7px}
+}
+@media (orientation:portrait){
+  .title-screen.title-home{justify-content:center;align-items:flex-end;padding:16px 12px max(20px,env(safe-area-inset-bottom))}
+  .title-screen.title-home::before{background:linear-gradient(0deg,#14291ce0, #14291c50 46%,transparent 75%)}
+  .title-card.title-home-card{width:min(420px,100%);padding:18px 18px 15px}
+  .title-home-card .title-logo{font-size:clamp(30px,9vw,43px)}
+  .title-home-card .title-menu{gap:7px}
+  .title-home-card .title-action{min-height:45px}
+}
+body.touch-layout[data-mobile-preview="portrait"] .title-screen.title-home{justify-content:center;align-items:flex-end;padding:16px 12px 20px}
+body.touch-layout[data-mobile-preview="portrait"] .title-screen.title-home::before{background:linear-gradient(0deg,#14291ce0,#14291c50 46%,transparent 75%)}
+body.touch-layout[data-mobile-preview="portrait"] .title-card.title-home-card{width:100%;padding:18px 18px 15px}
+body.touch-layout[data-mobile-preview="portrait"] .title-home-card .title-logo{font-size:34px}
+body.touch-layout[data-mobile-preview="landscape"] .title-screen.title-home{padding:14px 24px;align-items:center}
+body.touch-layout[data-mobile-preview="landscape"] .title-card.title-home-card{width:355px;padding:14px 16px}
+body.touch-layout[data-mobile-preview="landscape"] .title-home-card .title-logo{font-size:35px}
+body.touch-layout[data-mobile-preview="landscape"] .title-home-card .title-menu{grid-template-columns:1fr 1fr;gap:7px;margin-top:5px}
+body.touch-layout[data-mobile-preview="landscape"] .title-home-card .title-action{min-height:43px;font-size:10px}

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './style.css';
 import './pwa.js';
+import {mountTitleFarm} from './title-farm.js';
 import {mobileMethods,setupTouchLayout} from './mobile.js';
 import {CROPS,ITEMS,SEASONS,seedFor,cropReady,cropFrame,growCrop,initExpansion,nightAnimals,irrigated,buildingAt,chooseFish} from './farm-system.js';
 import {farmMethods} from './farm-ui.js';
@@ -116,6 +117,7 @@ function showTitleScreen(){
   const overlay=titleElement('section','title-screen');
   overlay.setAttribute('aria-label','Hearthwood title screen');
   host.append(overlay);
+  const stopPanorama=mountTitleFarm(overlay);
   let profile=loadTitleProfile();
   applyPageSettings(profile.settings);
   const hasSave=()=>!!readStoredJson('hearthwood-farm-v1');
@@ -123,9 +125,10 @@ function showTitleScreen(){
     const button=titleElement('button','title-action '+kind,label);
     button.type='button';button.onclick=handler;return button;
   };
-  const shell=(eyebrow,title,description)=>{
-    overlay.replaceChildren();
-    const card=titleElement('div','title-card');
+  const shell=(eyebrow,title,description,home=false)=>{
+    overlay.querySelector('.title-card')?.remove();
+    overlay.classList.toggle('title-home',home);
+    const card=titleElement('div','title-card'+(home?' title-home-card':''));
     card.append(titleElement('div','title-eyebrow',eyebrow),titleElement('h1','title-logo',title),titleElement('p','title-description',description));
     overlay.append(card);return card;
   };
@@ -133,11 +136,11 @@ function showTitleScreen(){
     const launch=mode=>{
       profile=normalizeProfile(profile);saveTitleProfile(profile);applyPageSettings(profile.settings);
       if(mode==='new')localStorage.removeItem('hearthwood-farm-v1');
-      document.body.classList.remove('title-open');overlay.remove();
+      stopPanorama();document.body.classList.remove('title-open');overlay.remove();
       resolve({mode,profile});
     };
     const home=()=>{
-      const card=shell('A RIVERSIDE HOMESTEAD','HEARTHWOOD','Grow a living farm, build your own homestead, and discover the world beyond your fields.');
+      const card=shell('A HOMESTEAD ADVENTURE','HEARTHWOOD','A little land. A new life.',true);
       const menu=titleElement('div','title-menu');
       menu.append(
         action('Continue',()=>launch('continue'),'primary'),
@@ -146,9 +149,13 @@ function showTitleScreen(){
         action('Install app',()=>window.hearthwoodInstall?.())
       );
       const continueButton=menu.firstElementChild;
-      continueButton.disabled=!hasSave();
-      if(!hasSave())continueButton.title='No saved farm yet';
-      card.append(menu,titleElement('p','title-hint',hasSave()?'A farm save was found. Continue or begin again.':'Create your first farmer to begin.'));
+      if(!hasSave()){
+        // The first meaningful action is New Game on a fresh install.
+        continueButton.hidden=true;
+        continueButton.disabled=true;
+        menu.children[1].classList.add('primary');
+      }
+      card.append(menu,titleElement('p','title-hint',hasSave()?'Your farm is waiting.':'Create your first farmer.'));
     };
     const creator=()=>{
       const card=shell('NEW BEGINNING','CREATE YOUR FARMER','Choose a name and look. You can see these details in the world and throughout the journal.');
@@ -201,7 +208,7 @@ function showTitleScreen(){
       slider.oninput=()=>{profile.settings.masterVolume=Number(slider.value);volume.firstElementChild.textContent='Volume '+Math.round(profile.settings.masterVolume*100)+'%';};
       volume.append(slider);panel.append(volume);
       for(const [key,label,help] of [
-        ['reducedMotion','Reduced motion','Less vegetation movement and fewer weather particles.'],
+        ['reducedMotion','Reduced motion','Still title scenery, less vegetation movement and fewer weather particles.'],
         ['weatherEffects','Weather particles','Show rain, snow, leaves, and wind.'],
         ['highContrast','High contrast','Increase interface and focus contrast.']
       ]){
