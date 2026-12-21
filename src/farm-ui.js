@@ -278,7 +278,9 @@ export const farmMethods={
       const r=(x,y,w,h,c)=>g.fillStyle(c).fillRect(x,y,w,h);
       g.fillStyle(0x674e34,.45).fillEllipse(0,19,49,12);
       if(a.type==='chicken'){
-        r(-14,-2,27,20,0x6b5540);r(-12,-5,23,21,0xf3e4c6);r(4,-13,13,15,0xf8edd6);r(11,-17,5,5,0xc6533c);r(16,-8,7,5,0xe5a44e);r(12,-9,3,3,0x49362d);r(-6,16,3,6,0xcc9256);r(4,16,3,6,0xcc9256);
+        const hen=this.add.sprite(x-1000,y-1000+18,'cozy-chicken','coop-0')
+          .setOrigin(.5,.875).setScale(2).setDepth(10004);
+        hen.play('cozy-chicken-idle');this.homeObjects.push(hen);
       }else{
         const sheep=a.type==='sheep',body=sheep?0xf0e7d8:0xeac9a1;
         r(-24,-14,39,29,0x6b5544);r(-22,-15,36,27,body);

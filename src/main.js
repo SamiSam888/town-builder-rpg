@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import './style.css';
 import './pwa.js';
 import {mountTitleFarm} from './title-farm.js';
+import {installCozyCharacters,cozyAssetMap,cozyStyle,cozyTexture,cozyAnimation,COZY_SCALE,COZY_ORIGIN} from './character-art.js';
+const cozyCharacterFiles=cozyAssetMap(import.meta.glob('../Cozy_Lands_Basic_v1.25/**/Characters/**/*.png',{eager:true,query:'?url',import:'default'}));
 import {mobileMethods,setupTouchLayout} from './mobile.js';
 import {CROPS,ITEMS,SEASONS,seedFor,cropReady,cropFrame,growCrop,initExpansion,nightAnimals,irrigated,buildingAt,chooseFish} from './farm-system.js';
 import {farmMethods} from './farm-ui.js';
@@ -59,6 +61,7 @@ const CHARACTER_PALETTES=[
   {id:'river',name:'River',tint:0xb9dbef,color:'#6597b5'},
   {id:'ember',name:'Ember',tint:0xf2b596,color:'#b96345'}
 ];
+const CHARACTER_APPEARANCES=[{id:'boy',name:'Brown hair'},{id:'girl',name:'Red hair'}];
 const CHARACTER_ACCESSORIES=[
   {id:'none',name:'None',mark:'·'},
   {id:'cap',name:'Work cap',mark:'▰'},
@@ -66,7 +69,7 @@ const CHARACTER_ACCESSORIES=[
   {id:'bandana',name:'Bandana',mark:'◆'}
 ];
 const DEFAULT_PROFILE={
-  character:{name:'Farmer',palette:'natural',tint:0xffffff,accessory:'none'},
+  character:{name:'Farmer',appearance:'boy',palette:'natural',tint:0xffffff,accessory:'none'},
   settings:{masterVolume:.65,reducedMotion:false,weatherEffects:true,highContrast:false}
 };
 function normalizeProfile(value={}){
@@ -75,7 +78,7 @@ function normalizeProfile(value={}){
   const accessory=CHARACTER_ACCESSORIES.some(option=>option.id===rawCharacter.accessory)?rawCharacter.accessory:'none';
   const name=String(rawCharacter.name||'Farmer').trim().slice(0,16).trim()||'Farmer';
   return {
-    character:{name,palette:palette.id,tint:palette.tint,accessory},
+    character:{name,appearance:rawCharacter.appearance==='girl'?'girl':'boy',palette:palette.id,tint:palette.tint,accessory},
     settings:{
       masterVolume:Phaser.Math.Clamp(Number(rawSettings.masterVolume??DEFAULT_PROFILE.settings.masterVolume),0,1),
       reducedMotion:!!rawSettings.reducedMotion,
@@ -163,8 +166,12 @@ function showTitleScreen(){
       const preview=titleElement('div','character-preview');
       const drawPreview=()=>{
         const palette=CHARACTER_PALETTES.find(option=>option.id===profile.character.palette)||CHARACTER_PALETTES[0];
-        preview.style.setProperty('--farmer-color',palette.color);
-        preview.replaceChildren(titleElement('span','preview-accessory',CHARACTER_ACCESSORIES.find(option=>option.id===profile.character.accessory)?.mark||''),titleElement('span','preview-head'),titleElement('span','preview-body'),titleElement('strong','preview-name',profile.character.name||'Farmer'));
+        const sprite=titleElement('span','preview-cozy-sprite');
+        const accessory=titleElement('span','preview-cozy-accessory',CHARACTER_ACCESSORIES.find(option=>option.id===profile.character.accessory)?.mark||'');
+        sprite.style.backgroundImage='url("'+cozyCharacterFiles[cozyStyle(profile.character.appearance)+'_idle']+'")';
+        sprite.dataset.palette=palette.id;
+        accessory.dataset.accessory=profile.character.accessory;
+        preview.replaceChildren(sprite,accessory,titleElement('strong','preview-name',profile.character.name||'Farmer'));
       };
       const controls=titleElement('div','creator-controls');
       const nameLabel=titleElement('label','title-field','Name');
@@ -188,7 +195,7 @@ function showTitleScreen(){
         }
         const pickerButtons=[...row.children];wrap.append(row);return wrap;
       };
-      controls.append(nameLabel,picker('Palette',CHARACTER_PALETTES,'palette'),picker('Accessory',CHARACTER_ACCESSORIES,'accessory'));
+      controls.append(nameLabel,picker('Appearance',CHARACTER_APPEARANCES,'appearance'),picker('Palette',CHARACTER_PALETTES,'palette'),picker('Accessory',CHARACTER_ACCESSORIES,'accessory'));
       form.append(preview,controls);card.append(form);
       if(hasSave())card.append(titleElement('p','new-game-warning','Starting will replace the current farm save. Your settings remain.'));
       const buttons=titleElement('div','title-menu horizontal');
@@ -241,14 +248,14 @@ class WorldScene extends Phaser.Scene {
     this.load.image('new-decor',scenery['../Cute_Fantasy_Free/Cute_Fantasy_Free/Outdoor decoration/Outdoor_Decor_Free.png']);
 
     const uploads=import.meta.glob('../pixil-frame-0 - 2026-12-11T094304.286.png',{eager:true,query:'?url',import:'default'});
-    const sheets=import.meta.glob('../character-spritesheet*.png',{eager:true,query:'?url',import:'default'});
-    for(const [key,n] of Object.entries({base:2,axe:3,hoe:4,pickaxe:5,water:6,sword:7})){
-      this.load.image('character-'+key,sheets['../character-spritesheet ('+n+').png']);
+    for(const key of ['boy_idle','boy_walk','girl_idle','girl_walk','girl_chop','girl_mine','girl_hoe','girl_water']){
+      this.load.image(key,cozyCharacterFiles[key]);
     }
     this.load.image('farm-tree-new',uploads['../pixil-frame-0 - 2026-12-11T094304.286.png']);
     const files=import.meta.glob(['../Cozy_Lands_Basic_v1.25/**/*.png'],{eager:true,query:'?url',import:'default'});
     const art={"radish-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_01.png","radish-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_02.png","radish-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_03.png","radish-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Crops/radish_04.png","held-0":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/axe.png","held-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/pickaxe.png","held-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/hoe.png","held-3":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Tool/kettle.png","held-4":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Seeds/radish.png","item-wood":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/wood.png","item-stone":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/stone.png","item-radish":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Items/Products/radish.png","house-1":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_01.png","house-2":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Buildings/house_02.png","trees":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/tree.png","rocks":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Mineral/stone.png","flower":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/flower_b.png","grass-a":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_a.png","grass-b":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_b.png","grass-c":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Objects/Nature/grass_c.png","ground-grass":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Grass/grass01.png","ground-soil":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Soil/soil.png","ground-water":"../Cozy_Lands_Basic_v1.25/Cozy Lands - Asset Pack - Basic pack/Terrain/Tilesets/Water/water.png"};
     for(const [key,path] of Object.entries(art))this.load.image(key,files[path]);
+    this.load.image('cozy-chicken',files[Object.keys(files).find(path=>path.endsWith('/Animals/Chicken/chicken_idle01.png'))]);
   }
   create() {
     this.touchMode=!!window.hearthwoodTouch;
@@ -351,17 +358,17 @@ class WorldScene extends Phaser.Scene {
   farmWelcome(){
     const d=this.book,{x,y}=this.player;
     const still=this.settings.reducedMotion;
-    const mara=this.add.sprite(x+(still?64:258),y+22,'character-base','idle-base-left-0')
-      .setOrigin(.5,.84).setScale(1.25).setTint(0xe6b18c).setDepth(y+23);
+    const mara=this.createCharacterSprite(x+(still?64:258),y+22,'girl','left')
+      .setDepth(y+23);
     this.player.setDepth(y+22);
     this.facing='right';
-    this.playerArt.play('idle-base-right');
+    this.playCharacter(this.playerArt,'idle-base-right');
     this.cameras.main.centerOn(x,y);
     const arrival=[this.playerArt,this.playerShadow,this.playerAccessory].filter(Boolean);
     if(!still){
       this.cameras.main.fadeIn(550);
-      for(const part of arrival)part.x=112;this.playerArt.play('walk-base-left');
-      this.tweens.add({targets:arrival,x:0,duration:1000,onComplete:()=>this.playerArt.play('idle-base-right')});
+      for(const part of arrival)part.x=112;this.playCharacter(this.playerArt,'walk-base-left');
+      this.tweens.add({targets:arrival,x:0,duration:1000,onComplete:()=>this.playCharacter(this.playerArt,'idle-base-right')});
     }
     this.input.keyboard.enabled=false;this.input.enabled=false;
     const pages=[
@@ -377,10 +384,10 @@ class WorldScene extends Phaser.Scene {
       this.tweens.killTweensOf(mara);
       for(const part of arrival)this.tweens.killTweensOf(part);
       for(const part of arrival)part.x=0;
-      this.playerArt.play('idle-base-right');
+      this.playCharacter(this.playerArt,'idle-base-right');
     };
     const arrive=()=>{
-      stop();mara.x=x+64;mara.play('idle-base-left');
+      stop();mara.x=x+64;this.playCharacter(mara,'idle-base-left');
     };
     const finish=skip=>{
       if(done)return;
@@ -396,7 +403,7 @@ class WorldScene extends Phaser.Scene {
       this.saveFarm();this.refreshFarmUI();
       if(skip||still)mara.destroy();
       else{
-        mara.play('walk-base-right');
+        this.playCharacter(mara,'walk-base-right');
         this.tweens.add({targets:mara,x:x+290,alpha:0,duration:1650,onComplete:()=>mara.destroy()});
       }
     };
@@ -425,8 +432,8 @@ class WorldScene extends Phaser.Scene {
     d.showModal();next.focus();
     if(still)arrive();
     else{
-      mara.play('walk-base-left');
-      this.tweens.add({targets:mara,x:x+64,duration:1500,onComplete:()=>mara.play('idle-base-left')});
+      this.playCharacter(mara,'walk-base-left');
+      this.tweens.add({targets:mara,x:x+64,duration:1500,onComplete:()=>this.playCharacter(mara,'idle-base-left')});
     }
   }
 
@@ -684,8 +691,9 @@ class WorldScene extends Phaser.Scene {
     if(room==='COMMUNITY HALL')label(0,-95,'Mayor’s office');
     const resident=(place,start,end,left,right,y)=>{
       const [who,hue,words]=rooms[place];
-      const sprite=this.add.sprite(-1000+(left+right)/2,y-1000,'character-base','idle-base-down-0')
-        .setOrigin(.5,.84).setScale(1.25).setTint(hue).setDepth(10005).setInteractive({useHandCursor:true});
+      const appearance=['Mara','Ada','Jun'].includes(who)?'girl':'boy';
+      const sprite=this.createCharacterSprite(-1000+(left+right)/2,y-1000,appearance,'down',who==='Mara'?0xffffff:hue)
+        .setDepth(10005).setInteractive({useHandCursor:true});
       const hint=label(0,0,who+' · Space').setDepth(10006).setVisible(false);
       this.homeObjects.push(sprite);
       const person={sprite,hint,who,words,start,end,left:left-1000,right:right-1000,dir:1,wait:700};
@@ -722,7 +730,7 @@ class WorldScene extends Phaser.Scene {
         sprite.x=Phaser.Math.Clamp(sprite.x+person.dir*delta*.032,left,right);
         if(sprite.x===left||sprite.x===right){person.dir*=-1;person.wait=2200;}
       }
-      sprite.play(walking?(person.dir>0?'walk-base-right':'walk-base-left'):'idle-base-down',true);
+      this.playCharacter(sprite,walking?(person.dir>0?'walk-base-right':'walk-base-left'):'idle-base-down',true);
     }
     this.nearestResident=nearest;
     if(nearest)nearest.hint.setPosition(nearest.sprite.x,nearest.sprite.y-54).setVisible(true);
@@ -750,14 +758,13 @@ class WorldScene extends Phaser.Scene {
     this.streamChunks(x,y);
     camera.centerOn(x,y+20);
     this.tileCursor.setVisible(false);this.doorHint.setVisible(false);
-    const actor=(offset,dir,tint)=>this.add.sprite(x+offset,y+39,'character-base','idle-base-'+dir+'-0')
-      .setOrigin(.5,.84).setScale(1.25).setTint(tint).setDepth(y+60);
-    const mara=actor(-33,'right',0xe6b18c),farmer=actor(33,'left',this.character.tint);
-    farmer.play('idle-base-left');mara.play('idle-base-right');
+    const actor=(offset,dir,appearance,tint)=>this.createCharacterSprite(x+offset,y+39,appearance,dir,tint).setDepth(y+60);
+    const mara=actor(-33,'right','girl',0xffffff),farmer=actor(33,'left',this.character.appearance,this.character.tint);
+    this.playCharacter(farmer,'idle-base-left');this.playCharacter(mara,'idle-base-right');
     if(!this.settings.reducedMotion){
       camera.fadeIn(350);
-      mara.x=x-144;mara.play('walk-base-right');
-      this.tweens.add({targets:mara,x:x-33,duration:950,onComplete:()=>mara.play('idle-base-right')});
+      mara.x=x-144;this.playCharacter(mara,'walk-base-right');
+      this.tweens.add({targets:mara,x:x-33,duration:950,onComplete:()=>this.playCharacter(mara,'idle-base-right')});
     }
     const pages=[
       'Twenty carrots, '+this.character.name+'. Look at the color of them! Wait until I tell everyone what that soil can still do.',
@@ -786,7 +793,7 @@ class WorldScene extends Phaser.Scene {
     next.onclick=()=>{
       if(++page===pages.length)return finish();
       message.textContent=pages[page];
-      if(page===1)farmer.play('idle-base-up');
+      if(page===1)this.playCharacter(farmer,'idle-base-up');
       if(page===pages.length-1)next.textContent='Return to farm';
     };
     skip.onclick=finish;
@@ -2095,47 +2102,39 @@ class WorldScene extends Phaser.Scene {
   }
 
   makeCharacterAnimations(){
-    const directions=['up','left','down','right'];
-    const register=(key,texture,row,count,size=64,offset=0,rate=10,repeat=0)=>{
-      const t=this.textures.get(texture),frames=[];
-      for(let i=0;i<count;i++){
-        const name=key+'-'+i;
-        t.add(name,0,i*size,offset+row*size,size,size);
-        frames.push({key:texture,frame:name});
-      }
-      if(!this.anims.exists(key))this.anims.create({key,frames,frameRate:rate,repeat});
-    };
-    for(const [d,dir] of directions.entries()){
-      for(const tool of ['base','axe','pickaxe','hoe','water','sword']){
-        const texture='character-'+tool;
-        register('idle-'+tool+'-'+dir,texture,22+d,2,64,0,3,-1);
-        register('walk-'+tool+'-'+dir,texture,8+d,9,64,0,12,-1);
-        register('run-'+tool+'-'+dir,texture,38+d,8,64,0,15,-1);
-      }
-      register('sit-'+dir,'character-base',30+d,2,64,0,3,-1);
-      register('action-axe-'+dir,'character-axe',d,10,128,3456,24);
-      register('action-pickaxe-'+dir,'character-pickaxe',d,10,128,3456,24);
-      register('action-sword-'+dir,'character-sword',d,6,128,3456,14);
-      register('action-hoe-'+dir,'character-hoe',4+d,8,64,0,19);
-      register('action-water-'+dir,'character-water',4+d,8,64,0,19);
-      register('action-plant-'+dir,'character-base',30+d,3,64,0,7);
-      register('action-harvest-'+dir,'character-base',30+d,3,64,0,7);
-    }
+    installCozyCharacters(this);
+    const texture=this.textures.get('cozy-chicken');const frames=[];
+    for(let i=0;i<4;i++){const frame='coop-'+i;texture.add(frame,0,i*32,64,32,32);frames.push({key:'cozy-chicken',frame});}
+    if(!this.anims.exists('cozy-chicken-idle'))this.anims.create({key:'cozy-chicken-idle',frames,frameRate:4,repeat:-1});
+  }
+
+  createCharacterSprite(x,y,appearance,dir='down',tint=0xffffff){
+    const style=cozyStyle(appearance);
+    const sprite=this.add.sprite(x,y,cozyTexture(style),'idle-base-'+dir+'-0')
+      .setOrigin(.5,COZY_ORIGIN).setScale(COZY_SCALE).setTint(tint);
+    sprite.cozyStyle=style;
+    return sprite;
+  }
+
+  playCharacter(sprite,key,ignoreIfPlaying=false){
+    sprite.play(cozyAnimation(sprite.cozyStyle,key),ignoreIfPlaying);
   }
 
   drawPlayer(container){
     this.playerShadow=this.add.graphics();
-    this.playerShadow.fillStyle(0x26352a,.35).fillEllipse(0,22,26,9);
-    this.playerArt=this.add.sprite(0,22,'character-base','idle-base-down-0').setOrigin(.5,.84).setScale(1.25).setTint(this.character.tint);
+    this.playerShadow.fillStyle(0x26352a,.35).fillEllipse(0,22,24,8);
+    this.playerArt=this.createCharacterSprite(0,22,this.character.appearance,'down',this.character.tint);
     this.playerAccessory=this.add.graphics().setDepth(2);
+    const headY=this.character.appearance==='girl'?-19:-23;
     if(this.character.accessory==='cap'){
-      this.playerAccessory.fillStyle(0x496c58).fillRoundedRect(-12,-31,24,8,2).fillRect(7,-25,10,3);
+      this.playerAccessory.fillStyle(0x293d31).fillRect(-11,headY-2,23,8);
+      this.playerAccessory.fillStyle(0x688b5c).fillRect(-9,headY,19,5).fillRect(5,headY+4,10,3);
     }else if(this.character.accessory==='flower'){
-      this.playerAccessory.fillStyle(0x4d7a4b).fillRect(9,-31,2,11);
-      this.playerAccessory.fillStyle(0xf0cf68);for(const [x,y] of [[10,-33],[7,-31],[13,-31],[10,-28]])this.playerAccessory.fillCircle(x,y,3);
-      this.playerAccessory.fillStyle(0x7a4f35).fillCircle(10,-31,2);
+      this.playerAccessory.fillStyle(0x4d7a4b).fillRect(9,headY+2,2,9);
+      this.playerAccessory.fillStyle(0xf0cf68);for(const [x,y] of [[10,headY],[7,headY+2],[13,headY+2],[10,headY+5]])this.playerAccessory.fillRect(x-1,y-1,3,3);
+      this.playerAccessory.fillStyle(0x9b6539).fillRect(9,headY+1,3,3);
     }else if(this.character.accessory==='bandana'){
-      this.playerAccessory.fillStyle(0xb34e4c).fillRect(-13,-25,26,4).fillTriangle(11,-24,19,-20,12,-18);
+      this.playerAccessory.fillStyle(0xb34e4c).fillRect(-12,headY+9,24,3).fillRect(10,headY+11,5,3);
     }
     container.add([this.playerShadow,this.playerArt,this.playerAccessory]);
     this.facing='down';
@@ -2150,11 +2149,10 @@ class WorldScene extends Phaser.Scene {
     const action=this.picking?'harvest':({0:'axe',1:'pickaxe',2:'hoe',3:'water',4:'plant',sword:'sword'})[this.swingTool];
     const key=active&&action?'action-'+action+'-'+dir:this.sitting?'sit-'+dir:(moving?((this.keys.SHIFT.isDown||this.mobileRunning)?'run':'walk'):'idle')+'-'+tool+'-'+dir;
     if(this.currentPlayerAnimation!==key){
-      this.playerArt.play(key);
+      this.playCharacter(this.playerArt,key);
       this.currentPlayerAnimation=key;
-      const large=active&&['axe','pickaxe','sword'].includes(action);
-      this.playerArt.setOrigin(.5,large ? .67 : .84);
-      this.playerAccessory?.setVisible(!large);
+      // All Cozy poses have the same foot origin, including tool actions.
+      this.playerAccessory?.setVisible(!active&&!this.sitting);
     }
   }
 
@@ -2216,7 +2214,7 @@ class WorldScene extends Phaser.Scene {
     if(this.landscape)return;
     if(this.book?.open){
       this.resetTouchInput();this.player.body.setVelocity(0,0);
-      for(const p of this.residents||[])p.sprite.play('idle-base-down',true);
+      for(const p of this.residents||[])this.playCharacter(p.sprite,'idle-base-down',true);
       return;
     }
     this.atmosphere();

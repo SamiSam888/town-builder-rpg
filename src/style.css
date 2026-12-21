@@ -440,3 +440,15 @@ body.touch-layout[data-mobile-preview="landscape"] .title-card.title-home-card{w
 body.touch-layout[data-mobile-preview="landscape"] .title-home-card .title-logo{font-size:35px}
 body.touch-layout[data-mobile-preview="landscape"] .title-home-card .title-menu{grid-template-columns:1fr 1fr;gap:7px;margin-top:5px}
 body.touch-layout[data-mobile-preview="landscape"] .title-home-card .title-action{min-height:43px;font-size:10px}
+
+/* The character creator previews the same actual Cozy Lands art used by the
+   world and title panorama, rather than a separate diagram of a farmer. */
+.preview-cozy-sprite{width:144px;height:144px;position:absolute;top:50%;left:50%;transform:translate(-50%,-53%);background-repeat:no-repeat;background-size:576px 1152px;background-position:0 -288px;image-rendering:pixelated;filter:drop-shadow(0 4px 0 #28432944)}
+.preview-cozy-sprite[data-palette="fern"]{filter:sepia(.12) saturate(.85) hue-rotate(25deg) drop-shadow(0 4px 0 #28432944)}
+.preview-cozy-sprite[data-palette="river"]{filter:sepia(.16) hue-rotate(150deg) drop-shadow(0 4px 0 #28432944)}
+.preview-cozy-sprite[data-palette="ember"]{filter:sepia(.2) saturate(1.35) drop-shadow(0 4px 0 #28432944)}
+.preview-cozy-accessory{position:absolute;top:calc(50% - 48px);left:50%;transform:translateX(-50%);font-size:23px;line-height:1;color:#ecca83;text-shadow:2px 2px #493a32;z-index:2}
+.preview-cozy-accessory[data-accessory="none"]{display:none}
+.preview-cozy-accessory[data-accessory="cap"]{color:#60835a}
+.preview-cozy-accessory[data-accessory="flower"]{margin-left:21px}
+.preview-cozy-accessory[data-accessory="bandana"]{top:calc(50% - 27px);color:#b6574d}

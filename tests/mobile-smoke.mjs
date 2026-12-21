@@ -78,3 +78,32 @@ const pano=preview.makeLandscape(art);assert.equal(pano.width,1280);assert.equal
 for(const time of [0,1.2,9.5,50,116])preview.drawActors(canvasContext,art,time);
 assert(painted>2000);
 console.log('Title panorama: camera loop, portrait framing, reduced motion, farm actor paths and scene drawing passed.');
+
+// Actual installed Cozy sprite frame layout and animation keys.
+const {cozyPlan,cozyAnimation,cozyTexture,cozySourceFrame,cozyAssetMap,installCozyCharacters}=await import('../src/character-art.js');
+assert.deepEqual(cozySourceFrame('down',7),{x:144,y:144,w:48,h:48});
+assert.deepEqual(cozySourceFrame('right',11,3),{x:144,y:528,w:48,h:48});
+assert.equal(cozyAnimation('unknown','idle-base-down'),'cozy-boy-idle-base-down');
+const root=fs.readdirSync('Cozy_Lands_Basic_v1.25')[0];
+const base='Cozy_Lands_Basic_v1.25/'+root+'/';
+const charPaths=Object.fromEntries(['boy_idle','boy_walk','girl_idle','girl_walk','girl_chop','girl_mine','girl_hoe','girl_water'].map(key=>[key,base+'Characters/'+key.split('_')[0]+'/'+key+'.png']));
+for(const [i,name] of ['axe','pickaxe','hoe','kettle'].entries())charPaths['held-'+i]=base+'Items/Tool/'+name+'.png';
+charPaths['held-4']=base+'Items/Seeds/radish.png';charPaths['held-5']=base+'Items/Products/radish.png';
+const imgs=Object.fromEntries(Object.entries(charPaths).map(([key,path])=>{const b=fs.readFileSync(path);return [key,{width:b.readUInt32BE(16),height:b.readUInt32BE(20)}];}));
+assert.equal(Object.keys(cozyAssetMap(Object.fromEntries(Object.values(charPaths).map(path=>[path,path])))).length,8);
+const framesByTexture=new Map(),animationKeys=new Set();
+const cozyCtx={save(){},restore(){},translate(){},rotate(){},scale(){},beginPath(){},rect(){},clip(){},fillRect(){},
+ drawImage(img,...args){
+  assert(img,'every animation references an existing art asset');assert(args.every(Number.isFinite));
+  if(args.length===8){const [x,y,w,h]=args;assert(x>=0&&y>=0&&x+w<=img.width&&y+h<=img.height,'atlas source is in bounds');}
+ }
+};
+installCozyCharacters({textures:{
+ get(key){assert(imgs[key],key);return {getSourceImage:()=>imgs[key]};},
+ createCanvas(key,width,height){const names=new Set();framesByTexture.set(key,names);return {context:cozyCtx,add(name,idx,x,y,w,h){assert(!names.has(name));names.add(name);assert(x+w<=width&&y+h<=height);},refresh(){}};}
+},anims:{exists:key=>animationKeys.has(key),create(a){assert(!animationKeys.has(a.key));animationKeys.add(a.key);for(const f of a.frames)assert(framesByTexture.get(f.key).has(f.frame));}}});
+for(const style of ['boy','girl']){
+ const plan=cozyPlan(style);assert.equal(framesByTexture.get(cozyTexture(style)).size,plan.frames.length);
+ for(const d of ['up','down','left','right'])for(const k of ['idle-base','walk-axe','run-hoe','action-axe','action-pickaxe','action-hoe','action-water','action-sword','action-plant','action-harvest','sit'])assert(animationKeys.has(cozyAnimation(style,k+'-'+d)));
+}
+console.log('Cozy Lands characters: both appearances, four directions, all equipped locomotion and action frames, sprite atlas source bounds and animation registrations passed.');

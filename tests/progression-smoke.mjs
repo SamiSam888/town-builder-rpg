@@ -24,6 +24,8 @@ const normalized=normalizeProfile({
 });
 assert.equal(normalized.character.name,'River Stone has');
 assert.equal(normalized.character.palette,'natural');
+assert.equal(normalized.character.appearance,'boy','legacy profiles default to the title screen brown-haired farmer');
+assert.equal(normalizeProfile({character:{appearance:'girl'}}).character.appearance,'girl');
 assert.equal(normalized.character.accessory,'flower');
 assert.equal(normalized.settings.masterVolume,1);
 assert.equal(normalized.settings.weatherEffects,false);
@@ -88,7 +90,7 @@ migrated.dig(5,{copper:1});
 assert.equal(migrated.bag.stone,stone+1);
 assert.equal(migrated.bag.copper,1);
 
-migrated.character={...migrated.character,name:'Juniper',palette:'river',accessory:'cap',tint:0xcad8e6};
+migrated.character={...migrated.character,name:'Juniper',appearance:'girl',palette:'river',accessory:'cap',tint:0xcad8e6};
 migrated.settings={...migrated.settings,reducedMotion:true};
 migrated.saveFarm();
 const persisted=JSON.parse(storage.getItem('hearthwood-farm-v1'));
@@ -101,6 +103,7 @@ assert.equal(reloaded.story.requests.Mara,8);
 assert.equal(reloaded.story.friends.Mara,2);
 assert.equal(reloaded.story.depth,1);
 assert.equal(reloaded.character.name,'Juniper');
+assert.equal(reloaded.character.appearance,'girl');
 assert.equal(reloaded.settings.reducedMotion,true);
 console.log('progression and title profile smoke tests passed');
 
